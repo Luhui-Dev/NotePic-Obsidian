@@ -6,7 +6,7 @@ const prod = process.argv[2] === "production";
 
 const banner = `/*
  * NotePic — Obsidian plugin
- * https://github.com/Luhui-Dev/NotePic-OSS
+ * https://github.com/Luhui-Dev/NotePic
  */`;
 
 const ctx = await esbuild.context({
