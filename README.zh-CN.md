@@ -1,4 +1,4 @@
-![NotePic](assets/brand/readme-light-480x160.png)
+<img src="assets/brand/readme-light-480x160.png" alt="NotePic" width="360">
 
 # Obsidian 插件：NotePic
 
@@ -27,11 +27,11 @@
 
 1. 打开「设置 → NotePic」，在「OSS 凭据」填写 Access Key ID、Access Key Secret、Endpoint 和 Bucket，然后在「连接测试」里点击「开始测试」。
 
-   ![OSS 四个必填字段和开始测试按钮，输入值已遮盖](assets/screenshots/oss-settings.png)
+   <a href="assets/screenshots/oss-settings.png"><img src="assets/screenshots/oss-settings.png" alt="OSS 四个必填字段和开始测试按钮，输入值已遮盖" width="427" height="320"></a>
 
 2. 打开笔记，点击 NotePic 图标，在「当前笔记」里勾选图片，再点「上传」。
 
-   ![当前笔记面板中的已选图片和上传按钮](assets/screenshots/current-note-upload.png)
+   <a href="assets/screenshots/current-note-upload.png"><img src="assets/screenshots/current-note-upload.png" alt="当前笔记面板中的已选图片和上传按钮" width="240" height="320"></a>
 
 3. 上传后，NotePic 会将所选图片的引用更新为 OSS 链接。回到笔记确认图片能正常显示。只有勾选「同时删除本地文件」才会尝试清理本地原图。
 
@@ -43,7 +43,7 @@
 2. 展开文件夹，打开图片确认内容。想查看哪些文件用到了某张图，可以切到「已被引用」检查引用来源。
 3. 勾选要清理的图片，核对所选数量和体积，再点「删除」并确认。扫描只覆盖当前库，如果图片还在库外使用，请先核对再删除。
 
-   ![全部资产面板中的未被引用筛选和删除按钮](assets/screenshots/vault-cleanup.png)
+   <a href="assets/screenshots/vault-cleanup.png"><img src="assets/screenshots/vault-cleanup.png" alt="全部资产面板中的未被引用筛选和删除按钮" width="195" height="320"></a>
 
 ## 保存外链图片
 

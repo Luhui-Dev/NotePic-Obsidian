@@ -1,4 +1,4 @@
-![NotePic](assets/brand/readme-light-480x160.png)
+<img src="assets/brand/readme-light-480x160.png" alt="NotePic" width="360">
 
 # NotePic for Obsidian
 
@@ -27,11 +27,11 @@ Use this when you want your note’s images to load after you share the note or 
 
 1. Open **Settings → NotePic**. In **OSS credentials**, enter your Access Key ID, Access Key Secret, Endpoint, and Bucket. Under **Connection test**, click **Run test**.
 
-   ![The four required OSS fields and the Run test button, with field values hidden](assets/screenshots/oss-settings-en.png)
+   <a href="assets/screenshots/oss-settings-en.png"><img src="assets/screenshots/oss-settings-en.png" alt="The four required OSS fields and the Run test button, with field values hidden" width="350" height="320"></a>
 
 2. Open the note and click the NotePic icon. In **Current note**, select the images you want to upload, then click **Upload**.
 
-   ![Current note panel with images selected and the Upload button highlighted](assets/screenshots/current-note-upload-en.png)
+   <a href="assets/screenshots/current-note-upload-en.png"><img src="assets/screenshots/current-note-upload-en.png" alt="Current note panel with images selected and the Upload button highlighted" width="301" height="320"></a>
 
 3. After the upload, NotePic replaces the selected image links with OSS URLs. Reopen the note and check that the images load. Local copies are kept unless you select **Also delete local files**.
 
@@ -43,7 +43,7 @@ Use this to find leftover images across your vault. This workflow works without 
 2. Expand a folder and open images to check what they are. Switch to **Referenced** if you want to inspect which files use an image.
 3. Select the images you want to remove. Check the selected count and size, then click **Delete** and confirm. Review files used outside the vault before deleting them, since the scan only sees references inside it.
 
-   ![All assets panel with the Unreferenced filter and Delete button highlighted](assets/screenshots/vault-cleanup-en.png)
+   <a href="assets/screenshots/vault-cleanup-en.png"><img src="assets/screenshots/vault-cleanup-en.png" alt="All assets panel with the Unreferenced filter and Delete button highlighted" width="207" height="320"></a>
 
 ## Save a copy of a linked image
 
