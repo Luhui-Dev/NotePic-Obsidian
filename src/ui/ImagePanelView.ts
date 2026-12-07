@@ -289,7 +289,7 @@ export class ImagePanelView extends ItemView {
       ["missing", M.filter_missing],
     ];
     for (const [key, label] of chips) {
-      const chip = header.createEl("span", { cls: "mdoss-filter-chip", text: label });
+      const chip = header.createSpan({ cls: "mdoss-filter-chip", text: label });
       if (key === this.filter) chip.addClass("is-active");
       chip.onclick = () => {
         this.filter = key;
@@ -630,7 +630,7 @@ export class ImagePanelView extends ItemView {
       ["referenced", T.filterReferenced],
     ];
     for (const [key, label] of chips) {
-      const chip = header.createEl("span", { cls: "mdoss-filter-chip", text: label });
+      const chip = header.createSpan({ cls: "mdoss-filter-chip", text: label });
       if (key === this.assetFilter) chip.addClass("is-active");
       chip.onclick = () => {
         this.assetFilter = key;

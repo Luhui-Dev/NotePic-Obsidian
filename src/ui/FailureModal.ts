@@ -16,8 +16,8 @@ export class FailureModal extends Modal {
     const list = contentEl.createDiv({ cls: "mdoss-failure-list" });
     for (const f of this.failures) {
       const row = list.createDiv({ cls: "mdoss-failure-row" });
-      row.createEl("div", { text: f.ref.rawUrl, cls: "mdoss-failure-url" });
-      row.createEl("div", { text: f.reason || F.noReason });
+      row.createDiv({ text: f.ref.rawUrl, cls: "mdoss-failure-url" });
+      row.createDiv({ text: f.reason || F.noReason });
     }
 
     new Setting(contentEl)

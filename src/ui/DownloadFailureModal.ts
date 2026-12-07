@@ -12,8 +12,8 @@ export class DownloadFailureModal extends Modal {
     const list = this.contentEl.createDiv({ cls: "mdoss-failure-list" });
     for (const failure of this.failures) {
       const row = list.createDiv({ cls: "mdoss-failure-row" });
-      row.createEl("div", { text: failure.item.ref.rawUrl, cls: "mdoss-failure-url" });
-      row.createEl("div", { text: failure.reason || F.noReason });
+      row.createDiv({ text: failure.item.ref.rawUrl, cls: "mdoss-failure-url" });
+      row.createDiv({ text: failure.reason || F.noReason });
     }
     new Setting(this.contentEl)
       .addButton((button) => button.setButtonText(F.copy).onClick(() => {

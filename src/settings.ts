@@ -71,13 +71,13 @@ export class NotePicOssSettingTab extends PluginSettingTab {
     new Setting(containerEl).setName(S.section_credentials).setHeading();
 
     // Hint: "标 * 为必填项。" / "Fields marked with * are required."
-    const hint = containerEl.createEl("div", { cls: "mdoss-required-hint" });
+    const hint = containerEl.createDiv({ cls: "mdoss-required-hint" });
     hint.appendText(S.required_hint_prefix);
-    hint.createEl("span", { text: "*", cls: "mdoss-required" });
+    hint.createSpan({ text: "*", cls: "mdoss-required" });
     hint.appendText(S.required_hint);
 
     const markRequired = (setting: Setting) => {
-      setting.nameEl.createEl("span", { text: "*", cls: "mdoss-required" });
+      setting.nameEl.createSpan({ text: "*", cls: "mdoss-required" });
       return setting;
     };
 
@@ -242,7 +242,7 @@ export class NotePicOssSettingTab extends PluginSettingTab {
 
     new Setting(containerEl).setName(S.section_safety).setHeading();
 
-    const safetyEl = containerEl.createEl("div", {
+    const safetyEl = containerEl.createDiv({
       cls: "setting-item-description",
     });
     safetyEl.createEl("p", { text: S.safety_ram });
@@ -258,7 +258,7 @@ export class NotePicOssSettingTab extends PluginSettingTab {
     cors.createEl("code", { text: "*" });
     cors.appendText(S.safety_cors_suffix);
 
-    containerEl.createEl("div", {
+    containerEl.createDiv({
       cls: "setting-item-description",
       text: S.protocolVersion(PROTOCOL_VERSION),
     });

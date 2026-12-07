@@ -12,13 +12,13 @@ export class ProgressNotice {
     this.notice = new Notice("", 0);
     this.container = this.notice.messageEl;
     this.container.empty();
-    this.container.createEl("div", { text: title, cls: "mdoss-progress-title" });
-    this.label = this.container.createEl("div", {
+    this.container.createDiv({ text: title, cls: "mdoss-progress-title" });
+    this.label = this.container.createDiv({
       text: t().progress.preparing,
       cls: "mdoss-progress-label",
     });
-    const wrap = this.container.createEl("div", { cls: "mdoss-progress-notice" });
-    this.bar = wrap.createEl("div", { cls: "mdoss-progress-notice-bar" });
+    const wrap = this.container.createDiv({ cls: "mdoss-progress-notice" });
+    this.bar = wrap.createDiv({ cls: "mdoss-progress-notice-bar" });
   }
 
   update(done: number, total: number, current?: string): void {

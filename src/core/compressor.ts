@@ -69,7 +69,7 @@ async function encodeViaCanvas(
     ctx.drawImage(bitmap, 0, 0);
     blob = await canvas.convertToBlob({ type, quality: quality / 100 });
   } else {
-    const canvas = activeDocument.createElement("canvas");
+    const canvas = activeWindow.createEl("canvas");
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const ctx = canvas.getContext("2d");
@@ -89,7 +89,7 @@ function getImageData(bitmap: ImageBitmap): ImageData | null {
   if (typeof OffscreenCanvas !== "undefined") {
     canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   } else {
-    canvas = activeDocument.createElement("canvas");
+    canvas = activeWindow.createEl("canvas");
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
   }
