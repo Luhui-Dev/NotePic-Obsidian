@@ -7,6 +7,7 @@ import {
   Plugin,
   TFile,
   WorkspaceLeaf,
+  addIcon,
 } from "obsidian";
 import {
   DEFAULT_SETTINGS,
@@ -29,6 +30,7 @@ import { FailureModal } from "./ui/FailureModal";
 import { ImagePanelView, VIEW_TYPE_NOTEPIC_OSS_PANEL } from "./ui/ImagePanelView";
 import { PROTOCOL_VERSION } from "./protocol";
 import { t } from "./i18n";
+import { NOTEPIC_ICON_ID, NOTEPIC_ICON_PATHS } from "./ui/brandIcon";
 
 export default class NotePicOssPlugin extends Plugin {
   settings!: NotePicOssSettings;
@@ -39,16 +41,19 @@ export default class NotePicOssPlugin extends Plugin {
 
     this.addSettingTab(new NotePicOssSettingTab(this.app, this));
 
+    const T = t();
+    addIcon(NOTEPIC_ICON_ID, NOTEPIC_ICON_PATHS);
+
     // Register the right-side panel view + a left-rail ribbon entry to open it.
     this.registerView(
       VIEW_TYPE_NOTEPIC_OSS_PANEL,
       (leaf) => new ImagePanelView(leaf, this),
     );
-    this.addRibbonIcon("image-up", "notepic-oss", () => {
+    // Obsidian uses the title argument as part of the saved ribbon item key.
+    const ribbon = this.addRibbonIcon(NOTEPIC_ICON_ID, "notepic-oss", () => {
       void this.activatePanel();
     });
-
-    const T = t();
+    ribbon.setAttribute("aria-label", T.menu.openManager);
 
     this.addCommand({
       id: "upload-all-in-current-note",
@@ -94,7 +99,7 @@ export default class NotePicOssPlugin extends Plugin {
           );
           menu.addItem((i) =>
             i.setTitle(M.openManager)
-              .setIcon("images")
+              .setIcon(NOTEPIC_ICON_ID)
               .onClick(() => void this.activatePanel()),
           );
         },

@@ -21,7 +21,7 @@ export class DownloadFailureModal extends Modal {
         void navigator.clipboard.writeText(text).then(() => {
           button.setButtonText(F.copied);
           window.setTimeout(() => button.setButtonText(F.copy), 1500);
-        }).catch((error: unknown) => console.error("NotePic OSS: failed to copy download failures", error));
+        }).catch((error: unknown) => console.error("NotePic: failed to copy download failures", error));
       }))
       .addButton((button) => button.setButtonText(F.close).setCta().onClick(() => this.close()));
   }

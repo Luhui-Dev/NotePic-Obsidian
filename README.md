@@ -1,109 +1,108 @@
-# NotePic OSS Obsidian
+![NotePic](assets/brand/readme-light-480x160.png)
 
-> Upload images referenced in the current Obsidian note to Aliyun OSS, then rewrite links in place.
+# NotePic for Obsidian
 
-[![License](https://img.shields.io/github/license/Luhui-Dev/NotePic-OSS-Obsidian)](LICENSE)
-[![Obsidian](https://img.shields.io/badge/Obsidian-1.8.7%2B-7c3aed)](https://obsidian.md/)
-[![Release](https://img.shields.io/github/v/release/Luhui-Dev/NotePic-OSS-Obsidian)](https://github.com/Luhui-Dev/NotePic-OSS-Obsidian/releases)
-[![Community Plugin](https://img.shields.io/badge/Obsidian%20Community%20Plugin-NotePic%20OSS-7c3aed)](https://community.obsidian.md/plugins/notepic-oss)
+**English** · [简体中文](README.zh-CN.md)
 
-**Made by [@LuhuiDev](https://luhuidev.com)**
+Upload pictures from your notes to Aliyun OSS, and clean up unused images across your Obsidian vault.
 
-NotePic OSS Obsidian 是 NotePic OSS 的 Obsidian 插件实现。它会扫描当前笔记中的图片引用，在 Obsidian 内完成压缩、去重、上传到阿里云 OSS，并把链接原地替换为公网 URL。
+[Open the Obsidian plugin listing](https://community.obsidian.md/plugins/notepic-oss)
 
-如果你需要批量处理文章、接入 CI 或站点构建流程，请看姊妹项目 [NotePic-OSS-CLI](https://github.com/Luhui-Dev/NotePic-OSS-CLI)。
+## What you can do
 
-## 快速开始
+| I want to… | Open |
+| --- | --- |
+| Upload a note’s pictures and update its image links | [Current note → Upload](#upload-images-to-oss) |
+| Find and remove unused local images across my vault | [All assets → Unreferenced](#clean-up-unused-images) |
 
-NotePic OSS 已发布到 Obsidian 社区插件目录。
+## Install and open NotePic
 
-1. 打开 **Settings → Community plugins → Browse**。
-2. 搜索 `NotePic OSS`，或打开 [官方插件页](https://community.obsidian.md/plugins/notepic-oss)。
-3. 安装并启用 NotePic OSS。
-4. 打开 **Settings → NotePic OSS**，填写 OSS 配置并运行连接测试。
+1. In Obsidian desktop, open **Settings → Community plugins → Browse**.
+2. Find [NotePic in the community directory](https://community.obsidian.md/plugins/notepic-oss), then select **Install** and **Enable**.
+3. Click the NotePic **n** icon in the left ribbon to open the image manager.
 
-如果需要手动安装，可以从 [GitHub Releases](https://github.com/Luhui-Dev/NotePic-OSS-Obsidian/releases) 下载 `main.js`、`manifest.json`、`styles.css`，放到 `<你的 Vault>/.obsidian/plugins/notepic-oss/`，再在第三方插件设置中重新加载并启用插件。
+## Upload images to OSS
 
-## 特性
+Use this when you want your note’s images to load after you share the note or publish it to a blog. You’ll need an Aliyun OSS bucket.
 
-- 识别 `![[wiki 链接.png]]`、`![alt](./image.png)`、`<img src="...">`、`[label]: ./image.png`。
-- 提供两个入口：上传当前笔记全部图片，或打开右侧图片管理面板选择性上传。
-- 图片面板支持缩略图、体积、状态徽章、过滤和多选上传。
-- JPEG / WebP 使用 Canvas 压缩，PNG 使用 UPNG.js；GIF / SVG / 动画图保持原样。
-- 使用 SHA-256 内容哈希生成对象名，并通过 `headObject` 避免重复上传。
-- 上传期间如果笔记内容发生漂移，受影响引用会跳过，避免覆盖正在编辑的位置。
-- 根据 Obsidian 界面语言自动显示中文或英文。
+1. Open **Settings → NotePic**. In **OSS credentials**, enter your Access Key ID, Access Key Secret, Endpoint, and Bucket. Under **Connection test**, click **Run test**.
 
-## 配置
+   ![The four required OSS fields and the Run test button, with field values hidden](assets/screenshots/oss-settings-en.png)
 
-打开 **设置 → NotePic OSS**，填写以下字段：
+2. Open the note and click the NotePic icon. In **Current note**, select the images you want to upload, then click **Upload**.
 
-| 字段                      | 必填 | 说明                                                       |
-| ------------------------- | ---- | ---------------------------------------------------------- |
-| Access Key ID             | 是   | 阿里云 RAM 子账号 AccessKey ID                             |
-| Access Key Secret         | 是   | 阿里云 RAM 子账号 AccessKey Secret                         |
-| Endpoint                  | 是   | 区域 Endpoint，例如 `https://oss-cn-hangzhou.aliyuncs.com` |
-| Bucket                    | 是   | OSS Bucket 名称                                            |
-| Prefix                    | 否   | Bucket 内对象前缀，例如 `markdown`                         |
-| Custom domain / CDN       | 否   | 用于生成最终 URL 的自定义域名                              |
-| Compress images           | 否   | 是否在上传前压缩图片                                       |
-| Quality                   | 否   | JPEG / WebP 质量，范围 1-100，默认 85                      |
-| Also upload remote images | 否   | 默认关闭，只处理 Vault 内本地图片                          |
-| Upload concurrency        | 否   | 并发上传数，默认 3                                         |
+   ![Current note panel with images selected and the Upload button highlighted](assets/screenshots/current-note-upload-en.png)
 
-连接测试会向 Bucket 上传、HEAD、删除一个 1 字节探针对象，用来验证凭据、权限和 CORS。
+3. After the upload, NotePic replaces the selected image links with OSS URLs. Reopen the note and check that the images load. Local copies are kept unless you select **Also delete local files**.
 
-## Bucket CORS
+## Clean up unused images
 
-插件运行在 Obsidian 的 Electron / WebView 环境中，浏览器端直传 OSS 需要配置 CORS。
+Use this to find leftover images across your vault. This workflow works without an OSS account.
 
-在阿里云 OSS 控制台打开目标 Bucket 的 **安全设置 → 跨域设置**，添加规则：
+1. Open NotePic and choose **All assets → Unreferenced**.
+2. Expand a folder and open images to check what they are. Switch to **Referenced** if you want to inspect which files use an image.
+3. Select the images you want to remove. Check the selected count and size, then click **Delete** and confirm. Review files used outside the vault before deleting them, since the scan only sees references inside it.
 
-| 项              | 值                                              |
-| --------------- | ----------------------------------------------- |
-| Allowed Origins | `app://obsidian.md`，开发或排障时也可临时用 `*` |
-| Allowed Methods | `PUT, GET, HEAD, DELETE`                        |
-| Allowed Headers | `*`                                             |
-| Expose Headers  | `ETag`                                          |
+   ![All assets panel with the Unreferenced filter and Delete button highlighted](assets/screenshots/vault-cleanup-en.png)
 
-如果连接测试提示跨域错误，优先检查 Origins 和 Methods。
+## Save a copy of a linked image
 
-## 使用
+In **Current note**, select a linked image, click **Download**, and choose where to save it. The image link in the note stays as it is.
 
-在支持的文件中打开命令面板，运行：
+## Setup help
 
-```text
-NotePic OSS: 上传当前笔记中的所有图片到 OSS（覆盖式）
-NotePic OSS: 打开当前笔记的图片管理面板
-```
+<details>
+<summary>OSS settings and connection troubleshooting</summary>
 
-支持的文件类型：
+To use OSS image hosting, open **Settings → NotePic** and fill in the following fields.
 
-```text
-.md .mdx .markdown .html .htm
-```
+| Setting | Required | Description |
+| --- | --- | --- |
+| Access Key ID | Yes | Aliyun RAM user access key ID |
+| Access Key Secret | Yes | Aliyun RAM user access key secret |
+| Endpoint | Yes | Regional endpoint, such as `https://oss-cn-hangzhou.aliyuncs.com` |
+| Bucket | Yes | Aliyun OSS bucket name |
+| Prefix | No | Prefix for object keys, such as `markdown` |
+| Custom domain / CDN | No | Domain used to generate the final image URLs |
+| Compress images | No | Compress images before uploading |
+| Quality | No | JPEG and WebP quality from 1 to 100, with a default of 85 |
+| Also upload remote images | No | Off by default, so uploads only include images in your vault |
+| Upload concurrency | No | Number of parallel uploads, with a default of 3 |
 
-两个命令也会出现在编辑器右键菜单中。左侧 Ribbon 图标会打开右侧图片管理面板。插件不预设快捷键，需要时可在 **设置 → 快捷键** 自行绑定。
+The connection test uses PUT, HEAD, and DELETE on a one-byte object to check credentials, permissions, and bucket CORS.
 
-## 图片状态
+### Bucket CORS
 
-图片管理面板会把当前笔记中的图片分成几类：
+NotePic uploads directly to OSS from Obsidian, so the bucket needs a CORS rule. In the Aliyun OSS console, open **Security → Cross-Origin Resource Sharing (CORS)** for the target bucket and add these settings.
 
-| 状态    | 含义                                                |
-| ------- | --------------------------------------------------- |
-| local   | Vault 内本地图片，可上传                            |
-| OSS     | 已经在当前 Bucket 或自定义域名下，会跳过            |
-| cloud   | 远程图片；默认跳过，开启远程上传后可搬运            |
-| missing | 本地文件无法解析或不存在                            |
-| skip    | `data:`、锚点、邮件链接、非图片 wikilink 等无需处理 |
+| Setting | Value |
+| --- | --- |
+| Allowed Origins | `app://obsidian.md` |
+| Allowed Methods | `PUT, GET, HEAD, DELETE` |
+| Allowed Headers | `*` |
+| Expose Headers | `ETag` |
 
-## 安全建议
+If the connection test reports a CORS error, check the allowed origins and methods first. During development or troubleshooting, you can temporarily allow `*` as the origin.
 
-- 使用专属 RAM 子账号，不要使用阿里云主账号 AccessKey。
-- 建议权限限制到目标 Bucket 的 `oss:PutObject`、`oss:GetObject`、`oss:HeadObject`、`oss:DeleteObject`。
-- 插件配置会明文保存在 `<Vault>/.obsidian/plugins/notepic-oss/data.json`。
-- 如果 Vault 是公开 Git 仓库，请把 `.obsidian/plugins/*/data.json` 加入 Vault 的 `.gitignore`。
+</details>
 
-## License
+<details>
+<summary>Manual installation</summary>
 
-MIT
+Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/Luhui-Dev/NotePic-OSS-Obsidian/releases). Put them in the vault’s `.obsidian/plugins/notepic-oss/` folder, then enable NotePic under **Community plugins**.
+
+</details>
+
+<details>
+<summary>OSS access keys and permissions</summary>
+
+- Use a dedicated RAM user instead of the main Aliyun account access keys.
+- Limit permissions to `oss:PutObject`, `oss:GetObject`, `oss:HeadObject`, and `oss:DeleteObject` for the target bucket.
+- Plugin configuration is stored in plaintext at `<your vault>/.obsidian/plugins/notepic-oss/data.json`.
+- If your vault is in a public Git repository, add `.obsidian/plugins/*/data.json` to its `.gitignore`.
+
+</details>
+
+For batch uploads from multiple articles, use [NotePic OSS CLI](https://github.com/Luhui-Dev/NotePic-OSS-CLI).
+
+[MIT License](LICENSE) · [LuhuiDev](https://luhuidev.com)

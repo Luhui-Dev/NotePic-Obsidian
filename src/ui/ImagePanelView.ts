@@ -1,3 +1,4 @@
+import { NOTEPIC_ICON_ID } from "./brandIcon";
 // Persistent right-side panel that lists every image reference in the active
 // markdown note. Replaces the older modal-based ImageListModal — same data
 // flow, but lives in a workspace leaf so it can be pinned, reopened, and
@@ -67,7 +68,7 @@ export class ImagePanelView extends ItemView {
 
   getViewType(): string { return VIEW_TYPE_NOTEPIC_OSS_PANEL; }
   getDisplayText(): string { return t().panel.title; }
-  getIcon(): string { return "image-up"; }
+  getIcon(): string { return NOTEPIC_ICON_ID; }
 
   async onOpen(): Promise<void> {
     // Watch active note changes; rescan on switch.
@@ -538,7 +539,7 @@ export class ImagePanelView extends ItemView {
         await this.app.vault.delete(file);
       } catch (e) {
         failed++;
-        console.warn(`NotePic OSS: failed to delete local file ${file.path}`, e);
+        console.warn(`NotePic: failed to delete local file ${file.path}`, e);
       }
     }
     if (failed > 0) new Notice(t().panel.deleteLocalFailed(failed), 8000);
@@ -855,7 +856,7 @@ export class ImagePanelView extends ItemView {
       }
     }
     new Notice(T.deleteDone(deleted, failed.length), 8000);
-    if (failed.length > 0) console.warn("NotePic OSS asset deletion failures", failed);
+    if (failed.length > 0) console.warn("NotePic asset deletion failures", failed);
     this.assetChecked.clear();
     await this.rescanAssets({ resetSelection: true });
   }

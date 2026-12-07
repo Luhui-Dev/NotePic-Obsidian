@@ -34,7 +34,7 @@ export class FailureModal extends Modal {
               }, 1500);
             })
             .catch((error: unknown) => {
-              console.error("NotePic OSS: failed to copy upload failures", error);
+              console.error("NotePic: failed to copy upload failures", error);
             });
         }),
       )

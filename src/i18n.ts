@@ -22,24 +22,24 @@ export function _resetLangCache(): void {
 
 const en = {
   cmd: {
-    uploadAll: "Upload all images in current note (in place)",
+    uploadAll: "Upload all images in current note to OSS (in place)",
     openManager: "Open image manager for current note",
     openVaultAssets: "View all local image assets",
   },
   menu: {
-    uploadAll: "NotePic OSS: Upload all images (in place)",
-    openManager: "NotePic OSS: Open image manager",
+    uploadAll: "NotePic: Upload all images to OSS (in place)",
+    openManager: "NotePic: Open image manager",
   },
   notice: {
-    noImages: "NotePic OSS: no images in this note",
-    pipelineError: (m: string) => `NotePic OSS: pipeline error — ${m}`,
-    configMissing: (m: string) => `NotePic OSS: ${m}. Open settings to configure.`,
-    connectionOk: "NotePic OSS: connection OK ✅",
+    noImages: "NotePic: no images in this note",
+    pipelineError: (m: string) => `NotePic: pipeline error — ${m}`,
+    configMissing: (m: string) => `NotePic: ${m}. Open settings to configure.`,
+    connectionOk: "NotePic: connection OK ✅",
     connectionFailed: (m: string) =>
-      `NotePic OSS: connection failed — ${m}. If this looks like CORS, add a rule allowing PUT/HEAD/DELETE from the app:// origin.`,
-    assetScanFailed: (m: string) => `NotePic OSS: vault image scan failed — ${m}`,
-    sidebarUnavailable: "NotePic OSS: unable to open the image manager in the right sidebar",
-    validationFailed: (m: string) => `NotePic OSS: ${m}`,
+      `NotePic: connection failed — ${m}. If this looks like CORS, add a rule allowing PUT/HEAD/DELETE from the app:// origin.`,
+    assetScanFailed: (m: string) => `NotePic: vault image scan failed — ${m}`,
+    sidebarUnavailable: "NotePic: unable to open the image manager in the right sidebar",
+    validationFailed: (m: string) => `NotePic: ${m}`,
   },
   validation: {
     accessKeyId: "Access Key ID is required",
@@ -50,7 +50,7 @@ const en = {
   settings: {
     protocolVersion: (version: string) => `Protocol: ${version}`,
     section_credentials: "OSS credentials",
-    section_upload: "Upload behaviour",
+    section_upload: "OSS upload behaviour",
     section_connection: "Connection test",
     section_safety: "Safety",
     required_hint: "are required.",
@@ -97,7 +97,7 @@ const en = {
     safety_cors_suffix: ".",
   },
   progress: {
-    title: "NotePic OSS: uploading",
+    title: "NotePic: uploading",
     preparing: "Preparing…",
     empty: "No images to upload.",
     progressOf: (done: number, total: number, current?: string) =>
@@ -129,16 +129,16 @@ const en = {
     selected: (n: number) => `${n} selected`,
     deleteLocalAfterUpload: "Also delete local files",
     deleteLocalFailed: (n: number) =>
-      `NotePic OSS: uploaded, but failed to delete ${n} local file(s)`,
+      `NotePic: uploaded, but failed to delete ${n} local file(s)`,
     uploadN: (n: number) => `Upload ${n}`,
     upload: "Upload",
     downloadN: (n: number) => `Download ${n}`,
     download: "Download",
     downloading: (done: number, total: number) => `Downloading ${done} / ${total}`,
     downloadDone: (downloaded: number, failed: number) =>
-      `NotePic OSS: downloaded ${downloaded} image(s)` + (failed > 0 ? `, failed ${failed}` : ""),
-    downloadFolderError: (message: string) => `NotePic OSS: unable to choose download folder — ${message}`,
-    downloadError: (message: string) => `NotePic OSS: unable to download images — ${message}`,
+      `NotePic: downloaded ${downloaded} image(s)` + (failed > 0 ? `, failed ${failed}` : ""),
+    downloadFolderError: (message: string) => `NotePic: unable to choose download folder — ${message}`,
+    downloadError: (message: string) => `NotePic: unable to download images — ${message}`,
     kind_wikilink: "![[wikilink]]",
     kind_md: "![]()",
     kind_html: "<img>",
@@ -174,7 +174,7 @@ const en = {
       badgeUnreferenced: "unreferenced",
       confirm: (n: number, size: string) => `Delete ${n} local image(s) and free about ${size}?`,
       deleteDone: (ok: number, failed: number) =>
-        `NotePic OSS: deleted ${ok} image(s)` + (failed > 0 ? `, failed ${failed}` : ""),
+        `NotePic: deleted ${ok} image(s)` + (failed > 0 ? `, failed ${failed}` : ""),
     },
   },
   failure: {
@@ -221,19 +221,19 @@ const zh: typeof en = {
     openVaultAssets: "查看全部本地图片资产",
   },
   menu: {
-    uploadAll: "NotePic OSS：上传全部图片（覆盖式）",
-    openManager: "NotePic OSS：打开图片管理面板",
+    uploadAll: "NotePic：上传全部图片到 OSS（覆盖式）",
+    openManager: "NotePic：打开图片管理面板",
   },
   notice: {
-    noImages: "NotePic OSS：当前笔记里没有图片",
-    pipelineError: (m: string) => `NotePic OSS：流程出错 — ${m}`,
-    configMissing: (m: string) => `NotePic OSS：${m}。请到设置里填写。`,
-    connectionOk: "NotePic OSS：连接成功 ✅",
+    noImages: "NotePic：当前笔记里没有图片",
+    pipelineError: (m: string) => `NotePic：流程出错 — ${m}`,
+    configMissing: (m: string) => `NotePic：${m}。请到设置里填写。`,
+    connectionOk: "NotePic：连接成功 ✅",
     connectionFailed: (m: string) =>
-      `NotePic OSS：连接失败 — ${m}。如果看起来像跨域问题，请到 Bucket 的 CORS 设置里允许来自 app:// 的 PUT/HEAD/DELETE。`,
-    assetScanFailed: (m: string) => `NotePic OSS：扫描 Vault 图片失败 — ${m}`,
-    sidebarUnavailable: "NotePic OSS：无法在右侧栏打开图片管理面板",
-    validationFailed: (m: string) => `NotePic OSS：${m}`,
+      `NotePic：连接失败 — ${m}。如果看起来像跨域问题，请到 Bucket 的 CORS 设置里允许来自 app:// 的 PUT/HEAD/DELETE。`,
+    assetScanFailed: (m: string) => `NotePic：扫描 Vault 图片失败 — ${m}`,
+    sidebarUnavailable: "NotePic：无法在右侧栏打开图片管理面板",
+    validationFailed: (m: string) => `NotePic：${m}`,
   },
   validation: {
     accessKeyId: "Access Key ID 必填",
@@ -244,7 +244,7 @@ const zh: typeof en = {
   settings: {
     protocolVersion: (version: string) => `协议版本：${version}`,
     section_credentials: "OSS 凭据",
-    section_upload: "上传行为",
+    section_upload: "OSS 上传行为",
     section_connection: "连接测试",
     section_safety: "安全说明",
     required_hint: "为必填项。",
@@ -289,7 +289,7 @@ const zh: typeof en = {
     safety_cors_suffix: "。",
   },
   progress: {
-    title: "NotePic OSS：上传中",
+    title: "NotePic：上传中",
     preparing: "准备中…",
     empty: "没有需要上传的图片。",
     progressOf: (done: number, total: number, current?: string) =>
@@ -321,16 +321,16 @@ const zh: typeof en = {
     selected: (n: number) => `已选 ${n} 项`,
     deleteLocalAfterUpload: "同时删除本地文件",
     deleteLocalFailed: (n: number) =>
-      `NotePic OSS：上传成功，但有 ${n} 个本地文件删除失败`,
+      `NotePic：上传成功，但有 ${n} 个本地文件删除失败`,
     uploadN: (n: number) => `上传 ${n} 项`,
     upload: "上传",
     downloadN: (n: number) => `下载 ${n} 项`,
     download: "下载",
     downloading: (done: number, total: number) => `正在下载 ${done} / ${total}`,
     downloadDone: (downloaded: number, failed: number) =>
-      `NotePic OSS：已下载 ${downloaded} 张图片` + (failed > 0 ? `，失败 ${failed} 张` : ""),
-    downloadFolderError: (message: string) => `NotePic OSS：无法选择下载文件夹 — ${message}`,
-    downloadError: (message: string) => `NotePic OSS：无法下载图片 — ${message}`,
+      `NotePic：已下载 ${downloaded} 张图片` + (failed > 0 ? `，失败 ${failed} 张` : ""),
+    downloadFolderError: (message: string) => `NotePic：无法选择下载文件夹 — ${message}`,
+    downloadError: (message: string) => `NotePic：无法下载图片 — ${message}`,
     kind_wikilink: "![[wiki 链接]]",
     kind_md: "![]()",
     kind_html: "<img>",
@@ -366,7 +366,7 @@ const zh: typeof en = {
       badgeUnreferenced: "未引用",
       confirm: (n: number, size: string) => `确认删除 ${n} 张本地图片，预计释放 ${size}？`,
       deleteDone: (ok: number, failed: number) =>
-        `NotePic OSS：已删除 ${ok} 张图片` + (failed > 0 ? `，失败 ${failed} 张` : ""),
+        `NotePic：已删除 ${ok} 张图片` + (failed > 0 ? `，失败 ${failed} 张` : ""),
     },
   },
   failure: {

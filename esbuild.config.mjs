@@ -5,7 +5,7 @@ import { builtinModules } from "node:module";
 const prod = process.argv[2] === "production";
 
 const banner = `/*
- * NotePic OSS — Obsidian plugin
+ * NotePic — Obsidian plugin
  * https://github.com/Luhui-Dev/NotePic-OSS
  */`;
 
