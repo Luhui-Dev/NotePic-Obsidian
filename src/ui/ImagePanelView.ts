@@ -13,6 +13,7 @@ import { buildUploaderConfig } from "../settings";
 import { collectSizes, fmtSize } from "../util/sizes";
 import { t } from "../i18n";
 import { downloadSelected, pickDownloadFolder } from "../core/downloader";
+import { DeleteAssetsModal } from "./DeleteAssetsModal";
 import { DownloadFailureModal } from "./DownloadFailureModal";
 
 export const VIEW_TYPE_NOTEPIC_OSS_PANEL = "notepic-oss-panel";
@@ -44,6 +45,7 @@ export class ImagePanelView extends ItemView {
   private expandedFolders = new Set<string>();
   private expandedAssetReferences = new Set<string>();
   private assetsBusy = false;
+  private assetDeleteModal: DeleteAssetsModal | null = null;
   private scanToken = 0;
   // Signature of the last rendered item list — when an incoming rescan has
   // the same signature we skip the DOM rebuild entirely. Avoids flicker when
@@ -93,6 +95,7 @@ export class ImagePanelView extends ItemView {
   }
 
   async onClose(): Promise<void> {
+    this.assetDeleteModal?.close();
     this.contentEl.empty();
   }
 
@@ -796,7 +799,7 @@ export class ImagePanelView extends ItemView {
     const T = t().panel.assets;
     ref._assetCounter.setText(T.selected(selected.length, fmtSize(size)));
     ref._assetGo.setText(selected.length > 0 ? T.deleteN(selected.length) : T.delete);
-    ref._assetGo.disabled = selected.length === 0;
+    ref._assetGo.disabled = selected.length === 0 || this.assetDeleteModal !== null;
   }
 
   private visibleAssets(): ImageAsset[] {
@@ -837,17 +840,31 @@ export class ImagePanelView extends ItemView {
   }
 
   private async deleteSelectedAssets(): Promise<void> {
+    if (this.assetDeleteModal) return;
     const selected = this.selectedAssets();
     if (selected.length === 0) return;
-    const T = t().panel.assets;
     const total = selected.reduce((sum, asset) => sum + asset.size, 0);
-    const ok = window.confirm(T.confirm(selected.length, fmtSize(total)));
-    if (!ok) return;
+    const modal = new DeleteAssetsModal(this.app, selected.length, fmtSize(total));
+    this.assetDeleteModal = modal;
+    this.updateAssetFooter();
 
+    try {
+      if (await modal.confirm()) await this.deleteAssets(selected);
+    } finally {
+      this.assetDeleteModal = null;
+      this.updateAssetFooter();
+    }
+  }
+
+  private async deleteAssets(selected: ImageAsset[]): Promise<void> {
     let deleted = 0;
     const failed: string[] = [];
     for (const asset of selected) {
       try {
+        if (this.app.vault.getAbstractFileByPath(asset.path) !== asset.file) {
+          failed.push(`${asset.path}: file changed or is no longer available`);
+          continue;
+        }
         await this.app.fileManager.trashFile(asset.file);
         deleted++;
       } catch (e) {
@@ -855,7 +872,7 @@ export class ImagePanelView extends ItemView {
         failed.push(`${asset.path}: ${msg}`);
       }
     }
-    new Notice(T.deleteDone(deleted, failed.length), 8000);
+    new Notice(t().panel.assets.deleteDone(deleted, failed.length), 8000);
     if (failed.length > 0) console.warn("NotePic asset deletion failures", failed);
     this.assetChecked.clear();
     await this.rescanAssets({ resetSelection: true });
