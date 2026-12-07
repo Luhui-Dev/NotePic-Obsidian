@@ -514,8 +514,7 @@
 
 .mdoss-asset-row {
   grid-template-columns: auto 40px minmax(0, 1fr);
-  column-gap: 0.5rem;
-  row-gap: 0;
+  gap: 0 0.5rem;
   padding: 0.65rem 0.4rem;
 }
 
