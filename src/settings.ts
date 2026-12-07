@@ -54,6 +54,20 @@ export function validateConfig(s: NotePicOssSettings): string | null {
   return null;
 }
 
+// The pinned Obsidian SDK predates the 1.13 declarative settings API.
+interface SettingRow {
+  name: string;
+  desc?: string;
+  searchable?: boolean;
+  render?: (setting: Setting) => void;
+}
+
+interface SettingGroup {
+  type: "group";
+  heading: string;
+  items: SettingRow[];
+}
+
 export class NotePicOssSettingTab extends PluginSettingTab {
   constructor(
     app: App,
@@ -62,192 +76,159 @@ export class NotePicOssSettingTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display(): void {
-    const { containerEl } = this;
+  getSettingDefinitions(): SettingGroup[] {
     const S = t().settings;
-    const N = t().notice;
-    containerEl.empty();
-
-    new Setting(containerEl).setName(S.section_credentials).setHeading();
-
-    // Hint: "标 * 为必填项。" / "Fields marked with * are required."
-    const hint = containerEl.createDiv({ cls: "mdoss-required-hint" });
-    hint.appendText(S.required_hint_prefix);
-    hint.createSpan({ text: "*", cls: "mdoss-required" });
-    hint.appendText(S.required_hint);
-
-    const markRequired = (setting: Setting) => {
-      setting.nameEl.createSpan({ text: "*", cls: "mdoss-required" });
-      return setting;
+    const save = async <K extends keyof NotePicOssSettings>(key: K, value: NotePicOssSettings[K]) => {
+      this.plugin.settings[key] = value;
+      await this.plugin.saveSettings();
     };
 
-    const passwordSetting = (
+    const text = (
+      key: "accessKeyId" | "accessKeySecret" | "endpoint" | "bucket" | "prefix" | "customDomain",
       name: string,
       desc: string,
-      key: "accessKeyId" | "accessKeySecret",
-    ) => {
-      const s = new Setting(containerEl)
-        .setName(name)
-        .setDesc(desc)
-        .addText((tx) => {
-          tx.inputEl.type = "password";
-          tx.setPlaceholder(name)
+      placeholder: string,
+      { required = false, masked = false } = {},
+    ): SettingRow => ({
+      name,
+      desc,
+      render: (setting) => {
+        if (required) setting.nameEl.createSpan({ text: "*", cls: "mdoss-required" });
+        setting.addText((input) => {
+          if (masked) input.inputEl.type = "password";
+          input
+            .setPlaceholder(placeholder)
             .setValue(this.plugin.settings[key])
-            .onChange(async (v) => {
-              this.plugin.settings[key] = v;
-              await this.plugin.saveSettings();
-            });
+            .onChange((value) => save(key, value));
         });
-      markRequired(s);
-    };
-
-    passwordSetting(S.accessKeyId_name, S.accessKeyId_desc, "accessKeyId");
-    passwordSetting(
-      S.accessKeySecret_name,
-      S.accessKeySecret_desc,
-      "accessKeySecret",
-    );
-
-    markRequired(
-      new Setting(containerEl)
-        .setName(S.endpoint_name)
-        .setDesc(S.endpoint_desc)
-        .addText((tx) =>
-          tx
-            .setPlaceholder("https://oss-cn-hangzhou.aliyuncs.com")
-            .setValue(this.plugin.settings.endpoint)
-            .onChange(async (v) => {
-              this.plugin.settings.endpoint = v;
-              await this.plugin.saveSettings();
-            }),
-        ),
-    );
-
-    markRequired(
-      new Setting(containerEl)
-        .setName(S.bucket_name)
-        .setDesc(S.bucket_desc)
-        .addText((tx) =>
-          tx
-            .setPlaceholder("my-bucket")
-            .setValue(this.plugin.settings.bucket)
-            .onChange(async (v) => {
-              this.plugin.settings.bucket = v;
-              await this.plugin.saveSettings();
-            }),
-        ),
-    );
-
-    new Setting(containerEl)
-      .setName(S.prefix_name)
-      .setDesc(S.prefix_desc)
-      .addText((tx) =>
-        tx
-          .setPlaceholder("markdown")
-          .setValue(this.plugin.settings.prefix)
-          .onChange(async (v) => {
-            this.plugin.settings.prefix = v;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName(S.customDomain_name)
-      .setDesc(S.customDomain_desc)
-      .addText((tx) =>
-        tx
-          .setPlaceholder("cdn.example.com")
-          .setValue(this.plugin.settings.customDomain)
-          .onChange(async (v) => {
-            this.plugin.settings.customDomain = v;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl).setName(S.section_upload).setHeading();
-
-    new Setting(containerEl)
-      .setName(S.compress_name)
-      .setDesc(S.compress_desc)
-      .addToggle((tg) =>
-        tg.setValue(this.plugin.settings.compress).onChange(async (v) => {
-          this.plugin.settings.compress = v;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName(S.quality_name)
-      .setDesc(S.quality_desc)
-      .addSlider((sl) =>
-        sl
-          .setLimits(1, 100, 1)
-          .setValue(this.plugin.settings.quality)
-          .setDynamicTooltip()
-          .onChange(async (v) => {
-            this.plugin.settings.quality = v;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl)
-      .setName(S.processRemote_name)
-      .setDesc(S.processRemote_desc)
-      .addToggle((tg) =>
-        tg.setValue(this.plugin.settings.processRemote).onChange(async (v) => {
-          this.plugin.settings.processRemote = v;
-          await this.plugin.saveSettings();
-        }),
-      );
-
-    new Setting(containerEl)
-      .setName(S.concurrency_name)
-      .setDesc(S.concurrency_desc)
-      .addSlider((sl) =>
-        sl
-          .setLimits(1, 8, 1)
-          .setValue(this.plugin.settings.concurrency)
-          .setDynamicTooltip()
-          .onChange(async (v) => {
-            this.plugin.settings.concurrency = v;
-            await this.plugin.saveSettings();
-          }),
-      );
-
-    new Setting(containerEl).setName(S.section_connection).setHeading();
-
-    new Setting(containerEl)
-      .setName(S.test_name)
-      .setDesc(S.test_desc)
-      .addButton((b) =>
-        b.setButtonText(S.test_button).onClick(async () => {
-          const err = validateConfig(this.plugin.settings);
-          if (err) {
-            new Notice(N.validationFailed(err));
-            return;
-          }
-          b.setDisabled(true).setButtonText(S.test_running);
-          try {
-            const u = new Uploader(buildUploaderConfig(this.plugin.settings));
-            await u.probe();
-            new Notice(N.connectionOk);
-          } catch (e) {
-            const msg = e instanceof Error ? e.message : String(e);
-            new Notice(N.connectionFailed(msg), 12000);
-          } finally {
-            b.setDisabled(false).setButtonText(S.test_button);
-          }
-        }),
-      );
-
-    new Setting(containerEl).setName(S.section_safety).setHeading();
-
-    const safetyEl = containerEl.createDiv({
-      cls: "setting-item-description",
+      },
     });
-    safetyEl.createEl("p", { text: S.safety_ram });
-    safetyEl.createEl("p", { text: S.safety_storage });
-    const cors = safetyEl.createEl("p");
+
+    const toggle = (key: "compress" | "processRemote", name: string, desc: string): SettingRow => ({
+      name,
+      desc,
+      render: (setting) => {
+        setting.addToggle((input) => input
+          .setValue(this.plugin.settings[key])
+          .onChange((value) => save(key, value)));
+      },
+    });
+
+    const slider = (key: "quality" | "concurrency", name: string, desc: string, max: number): SettingRow => ({
+      name,
+      desc,
+      render: (setting) => {
+        setting.addSlider((input) => input
+          .setLimits(1, max, 1)
+          .setValue(this.plugin.settings[key])
+          .setDynamicTooltip()
+          .onChange((value) => save(key, value)));
+      },
+    });
+
+    return [
+      {
+        type: "group",
+        heading: S.section_credentials,
+        items: [
+          {
+            name: "",
+            searchable: false,
+            render: ({ descEl }) => {
+              const hint = descEl.createDiv({ cls: "mdoss-required-hint" });
+              hint.appendText(S.required_hint_prefix);
+              hint.createSpan({ text: "*", cls: "mdoss-required" });
+              hint.appendText(S.required_hint);
+            },
+          },
+          text("accessKeyId", S.accessKeyId_name, S.accessKeyId_desc, S.accessKeyId_name, {
+            required: true, masked: true,
+          }),
+          text("accessKeySecret", S.accessKeySecret_name, S.accessKeySecret_desc, S.accessKeySecret_name, {
+            required: true, masked: true,
+          }),
+          text("endpoint", S.endpoint_name, S.endpoint_desc, "https://oss-cn-hangzhou.aliyuncs.com", { required: true }),
+          text("bucket", S.bucket_name, S.bucket_desc, "my-bucket", { required: true }),
+          text("prefix", S.prefix_name, S.prefix_desc, "markdown"),
+          text("customDomain", S.customDomain_name, S.customDomain_desc, "cdn.example.com"),
+        ],
+      },
+      {
+        type: "group",
+        heading: S.section_upload,
+        items: [
+          toggle("compress", S.compress_name, S.compress_desc),
+          slider("quality", S.quality_name, S.quality_desc, 100),
+          toggle("processRemote", S.processRemote_name, S.processRemote_desc),
+          slider("concurrency", S.concurrency_name, S.concurrency_desc, 8),
+        ],
+      },
+      {
+        type: "group",
+        heading: S.section_connection,
+        items: [
+          {
+            name: S.test_name,
+            desc: S.test_desc,
+            render: (setting) => this.renderConnectionTest(setting),
+          },
+        ],
+      },
+      {
+        type: "group",
+        heading: S.section_safety,
+        items: [
+          {
+            name: "",
+            searchable: false,
+            render: ({ descEl }) => this.renderSafetyNotes(descEl),
+          },
+        ],
+      },
+    ];
+  }
+
+  display(): void {
+    const { containerEl } = this;
+    containerEl.empty();
+    for (const group of this.getSettingDefinitions()) {
+      new Setting(containerEl).setName(group.heading).setHeading();
+      for (const row of group.items) {
+        const setting = new Setting(containerEl).setName(row.name).setDesc(row.desc ?? "");
+        row.render?.(setting);
+      }
+    }
+  }
+
+  private renderConnectionTest(setting: Setting): void {
+    const { settings: S, notice: N } = t();
+    setting.addButton((button) =>
+      button.setButtonText(S.test_button).onClick(async () => {
+        const err = validateConfig(this.plugin.settings);
+        if (err) {
+          new Notice(N.validationFailed(err));
+          return;
+        }
+        button.setDisabled(true).setButtonText(S.test_running);
+        try {
+          const uploader = new Uploader(buildUploaderConfig(this.plugin.settings));
+          await uploader.probe();
+          new Notice(N.connectionOk);
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          new Notice(N.connectionFailed(msg), 12000);
+        } finally {
+          button.setDisabled(false).setButtonText(S.test_button);
+        }
+      }),
+    );
+  }
+
+  private renderSafetyNotes(container: HTMLElement): void {
+    const S = t().settings;
+    container.createEl("p", { text: S.safety_ram });
+    container.createEl("p", { text: S.safety_storage });
+    const cors = container.createEl("p");
     cors.appendText(S.safety_cors_prefix);
     cors.createEl("code", { text: "app://obsidian.md" });
     cors.appendText(S.safety_cors_origin_and);
@@ -257,10 +238,6 @@ export class NotePicOssSettingTab extends PluginSettingTab {
     cors.appendText(S.safety_cors_headers);
     cors.createEl("code", { text: "*" });
     cors.appendText(S.safety_cors_suffix);
-
-    containerEl.createDiv({
-      cls: "setting-item-description",
-      text: S.protocolVersion(PROTOCOL_VERSION),
-    });
+    container.createDiv({ text: S.protocolVersion(PROTOCOL_VERSION) });
   }
 }
