@@ -89,7 +89,7 @@ If the connection test reports a CORS error, check the allowed origins and metho
 <details>
 <summary>Manual installation</summary>
 
-Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/Luhui-Dev/NotePic-OSS-Obsidian/releases). Put them in the vault’s `.obsidian/plugins/notepic-oss/` folder, then enable NotePic under **Community plugins**.
+Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/Luhui-Dev/NotePic-Obsidian/releases). Put them in the vault’s `.obsidian/plugins/notepic-oss/` folder, then enable NotePic under **Community plugins**.
 
 </details>
 
@@ -103,6 +103,6 @@ Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](htt
 
 </details>
 
-For batch uploads from multiple articles, use [NotePic OSS CLI](https://github.com/Luhui-Dev/NotePic-OSS-CLI).
+For batch uploads from multiple articles, use [NotePic CLI](https://github.com/Luhui-Dev/NotePic-CLI).
 
 [MIT License](LICENSE) · [LuhuiDev](https://luhuidev.com)

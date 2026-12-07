@@ -98,6 +98,6 @@
 
 </details>
 
-如果你要批量上传多篇文章的配图，可以使用 [NotePic OSS CLI](https://github.com/Luhui-Dev/NotePic-OSS-CLI)。
+如果你要批量上传多篇文章的配图，可以使用 [NotePic CLI](https://github.com/Luhui-Dev/NotePic-CLI)。
 
 [MIT 许可证](LICENSE) · [LuhuiDev](https://luhuidev.com)

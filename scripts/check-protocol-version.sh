@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Blocks a release if this repo's PROTOCOL_VERSION doesn't match the
-# PROTOCOL_VERSION shipped in NotePic-OSS-CLI's latest GitHub Release.
+# PROTOCOL_VERSION shipped in NotePic-CLI's latest GitHub Release.
 # See PROTOCOL.md §1 and §6 for what this is enforcing and why.
 set -euo pipefail
 
-OTHER_REPO="Luhui-Dev/NotePic-OSS-CLI"
+OTHER_REPO="Luhui-Dev/NotePic-CLI"
 OTHER_FILE="notepic_oss/__init__.py"
 AUTH_HEADER=()
 if [ -n "${GITHUB_TOKEN:-}" ]; then

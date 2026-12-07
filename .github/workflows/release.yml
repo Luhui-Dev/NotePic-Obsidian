@@ -37,7 +37,7 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Verify PROTOCOL_VERSION matches NotePic-OSS-CLI's latest release
+      - name: Verify PROTOCOL_VERSION matches NotePic-CLI's latest release
         if: ${{ github.event_name != 'workflow_dispatch' || !inputs.skip_protocol_check }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
