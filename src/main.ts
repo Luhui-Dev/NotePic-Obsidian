@@ -31,6 +31,7 @@ import { FailureModal } from "./ui/FailureModal";
 import { ImagePanelView, VIEW_TYPE_NOTEPIC_OSS_PANEL } from "./ui/ImagePanelView";
 import { PROTOCOL_VERSION } from "./protocol";
 import { t } from "./i18n";
+import { imageAlignmentEditor, renderImageAlignment } from "./ui/ImageAlignment";
 import { NOTEPIC_ICON_ID, NOTEPIC_ICON_PATHS } from "./ui/brandIcon";
 
 export default class NotePicOssPlugin extends Plugin {
@@ -41,6 +42,8 @@ export default class NotePicOssPlugin extends Plugin {
     await this.loadSettings();
 
     this.addSettingTab(new NotePicOssSettingTab(this.app, this));
+    this.registerEditorExtension(imageAlignmentEditor);
+    this.registerMarkdownPostProcessor(renderImageAlignment);
 
     const T = t();
     addIcon(NOTEPIC_ICON_ID, NOTEPIC_ICON_PATHS);

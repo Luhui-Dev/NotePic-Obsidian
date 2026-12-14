@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyResults, ItemResult } from "../src/core/pipeline";
-import type { ImageRef } from "../src/core/scanner";
+import { scan, type ImageRef } from "../src/core/scanner";
 
 function mkRef(originalText: string, from: number, kind: ImageRef["kind"] = "md"): ImageRef {
   const base = {
@@ -22,6 +22,18 @@ describe("applyResults", () => {
     expect(out.content).toBe("A ![](https://oss/x.jpg) B ![](https://oss/y.jpg) C");
     expect(out.appliedCount).toBe(2);
     expect(out.driftedCount).toBe(0);
+  });
+
+  it("rewrites a sized Wiki SVG to a Markdown image and preserves its alignment marker", () => {
+    const src = "%% notepic:align=center %%\n![[NP05-多处共用.svg|576]]";
+    const [ref] = scan(src, { obsidian: true });
+    const newUrl = "https://cdn.example.com/vault (images)/abcdef.svg";
+    const rewritten = applyResults(src, [{ ref, status: "uploaded", newUrl }]);
+    expect(rewritten.appliedCount).toBe(1);
+    expect(rewritten.content).toBe(`%% notepic:align=center %%\n![|576](<${newUrl}>)`);
+    expect(scan(rewritten.content, { obsidian: true })).toMatchObject([
+      { kind: "md", alt: "|576", rawUrl: newUrl },
+    ]);
   });
 
   it("ignores failed / skipped results", () => {

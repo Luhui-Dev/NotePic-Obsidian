@@ -629,3 +629,47 @@
   padding: 0.3rem 0.35rem;
   color: var(--text-accent);
 }
+
+/* Image alignment affects just the embed marked in the note. */
+.markdown-preview-view [data-notepic-align],
+.markdown-source-view .cm-content .cm-line > [data-notepic-align] {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.markdown-preview-view [data-notepic-align="left"],
+.markdown-source-view .cm-content .cm-line > [data-notepic-align="left"] {
+  margin-inline: 0 auto !important;
+}
+
+.markdown-preview-view [data-notepic-align="center"],
+.markdown-source-view .cm-content .cm-line > [data-notepic-align="center"] {
+  margin-inline: auto !important;
+}
+
+.markdown-preview-view [data-notepic-align="right"],
+.markdown-source-view .cm-content .cm-line > [data-notepic-align="right"] {
+  margin-inline: auto 0 !important;
+}
+
+.notepic-image-layout,
+.notepic-image-layout-choices:not([hidden]) {
+  display: flex;
+  align-items: center;
+}
+
+.notepic-image-layout .notepic-image-layout-trigger {
+  color: var(--text-normal);
+  opacity: 1;
+}
+
+.notepic-image-layout-choices {
+  gap: var(--size-2-1);
+  padding-inline-start: var(--size-2-1);
+}
+
+.notepic-image-layout-choices .clickable-icon[aria-pressed="true"] {
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
+}

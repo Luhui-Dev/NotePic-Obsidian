@@ -55,36 +55,36 @@ describe("rewriter", () => {
     expect(rewriteRef(r, NEW)).toBe(`![](${NEW})`);
   });
 
-  it("wikilink with width|height emits <img width height />", () => {
+  it("keeps width and height in Markdown for a wikilink without alt text", () => {
     const r: ImageRef = {
       kind: "wikilink", from: 0, to: 0,
       originalText: "![[a.png|400x200]]", rawUrl: "a.png",
       wikiAlt: "", wikiSize: "400x200",
     };
     expect(rewriteRef(r, NEW)).toBe(
-      `<img src="${NEW}" alt="" width="400" height="200" />`,
+      `![|400x200](${NEW})`,
     );
   });
 
-  it("wikilink with width-only emits <img width />", () => {
+  it("keeps the alt text and width in Markdown", () => {
     const r: ImageRef = {
       kind: "wikilink", from: 0, to: 0,
       originalText: "![[a.png|400]]", rawUrl: "a.png",
       wikiAlt: "cover", wikiSize: "400",
     };
     expect(rewriteRef(r, NEW)).toBe(
-      `<img src="${NEW}" alt="cover" width="400" />`,
+      `![cover|400](${NEW})`,
     );
   });
 
-  it("escapes HTML-sensitive characters in alt", () => {
+  it("preserves literal characters in wikilink alt text", () => {
     const r: ImageRef = {
       kind: "wikilink", from: 0, to: 0,
       originalText: '![[a.png|<bad>&"alt|400]]',
       rawUrl: "a.png", wikiAlt: '<bad>&"alt', wikiSize: "400",
     };
     expect(rewriteRef(r, NEW)).toBe(
-      `<img src="${NEW}" alt="&lt;bad&gt;&amp;&quot;alt" width="400" />`,
+      `![&#60;bad&#62;&#38;"alt|400](${NEW})`,
     );
   });
 });

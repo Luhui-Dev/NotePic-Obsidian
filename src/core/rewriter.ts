@@ -4,13 +4,10 @@
 import type { ImageRef } from "./scanner";
 import { HTML_SRC_RE } from "./regex";
 
-function escapeHtml(s: string): string {
-  return s
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
+function escapeMarkdownAlt(text: string): string {
+  // Entities keep a literal label without introducing brackets or Markdown
+  // markup that could change how a subsequent scan recognizes the image.
+  return text.replace(/[&<>\[\]\\`*_~]/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
 export function rewriteRef(ref: ImageRef, newUrl: string): string {
@@ -34,19 +31,12 @@ export function rewriteRef(ref: ImageRef, newUrl: string): string {
       return `${ref.refIndent ?? ""}[${ref.refLabel ?? ""}]: ${newUrl}${ref.refRest ?? ""}`;
     }
     case "wikilink": {
-      const alt = ref.wikiAlt ?? "";
-      const size = ref.wikiSize;
-      if (size) {
-        let dims = "";
-        if (size.includes("x")) {
-          const [w, h] = size.split("x");
-          dims = ` width="${w}" height="${h}"`;
-        } else {
-          dims = ` width="${size}"`;
-        }
-        return `<img src="${newUrl}" alt="${escapeHtml(alt)}"${dims} />`;
-      }
-      return `![${alt}](${newUrl})`;
+      const alt = escapeMarkdownAlt(ref.wikiAlt ?? "");
+      const size = ref.wikiSize ? `|${ref.wikiSize}` : "";
+      const destination = /[\s()<>]/.test(newUrl)
+        ? `<${newUrl.replace(/</g, "%3C").replace(/>/g, "%3E")}>`
+        : newUrl;
+      return `![${alt}${size}](${destination})`;
     }
   }
 }

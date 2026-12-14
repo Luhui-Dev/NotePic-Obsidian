@@ -59,6 +59,12 @@ const en = {
     s3Prefix: 'The object prefix cannot contain "." or ".." path segments',
     s3PublicBase: "Enter a valid public image base URL",
   },
+  imageAlignment: {
+    layout: "Image layout",
+    left: "Align left",
+    center: "Align center",
+    right: "Align right",
+  },
   settings: {
     protocolVersion: (version: string) => `Protocol: ${version}`,
     section_credentials: "Object storage",
@@ -305,6 +311,12 @@ const zh: typeof en = {
     s3Bucket: "Bucket 名称只能使用小写字母、数字、连字符或点",
     s3Prefix: '对象前缀不能包含「.」或「..」路径段',
     s3PublicBase: "请填写有效的图片公开访问地址",
+  },
+  imageAlignment: {
+    layout: "图片排版",
+    left: "左对齐",
+    center: "居中",
+    right: "右对齐",
   },
   settings: {
     protocolVersion: (version: string) => `协议版本：${version}`,
