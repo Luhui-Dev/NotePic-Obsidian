@@ -25,6 +25,7 @@ const en = {
     uploadAll: "Upload all images in current note to OSS (in place)",
     openManager: "Open image manager for current note",
     openVaultAssets: "View all local image assets",
+    openSettings: "Open settings",
   },
   menu: {
     uploadAll: "NotePic: Upload all images to OSS (in place)",
@@ -36,6 +37,7 @@ const en = {
     pasteUnsupported: "NotePic · Unsupported image format. No local attachment was created.",
     pasteFailed: (count: number, reason: string) => `NotePic · ${count} image(s) failed to upload — ${reason}`,
     noImages: "NotePic: no images in this note",
+    settingsUnavailable: "Open Obsidian Settings and select NotePic.",
     pipelineError: (m: string) => `NotePic: pipeline error — ${m}`,
     configMissing: (m: string) => `NotePic: ${m}. Open settings to configure.`,
     connectionOk: "NotePic: connection OK ✅",
@@ -232,6 +234,7 @@ const zh: typeof en = {
     uploadAll: "上传当前笔记中的所有图片到 OSS（覆盖式）",
     openManager: "打开当前笔记的图片管理面板",
     openVaultAssets: "查看全部本地图片资产",
+    openSettings: "打开设置",
   },
   menu: {
     uploadAll: "NotePic：上传全部图片到 OSS（覆盖式）",
@@ -243,6 +246,7 @@ const zh: typeof en = {
     pasteUnsupported: "NotePic · 不支持该图片格式，未创建本地附件。",
     pasteFailed: (count: number, reason: string) => `NotePic · ${count} 张图片上传失败 — ${reason}`,
     noImages: "NotePic：当前笔记里没有图片",
+    settingsUnavailable: "请在 Obsidian 设置中选择 NotePic。",
     pipelineError: (m: string) => `NotePic：流程出错 — ${m}`,
     configMissing: (m: string) => `NotePic：${m}。请到设置里填写。`,
     connectionOk: "NotePic：连接成功 ✅",

@@ -325,6 +325,11 @@ export class ImagePanelView extends ItemView {
     setIcon(refresh, "refresh-cw");
     setButtonTooltip(refresh, T.refresh);
     refresh.onclick = () => void this.refresh();
+
+    const settings = actions.createEl("button", { cls: "clickable-icon mdoss-panel-icon-btn" });
+    setIcon(settings, "settings");
+    setButtonTooltip(settings, t().cmd.openSettings);
+    settings.onclick = () => this.plugin.openSettings();
   }
 
   private renderModeTabs(parent: HTMLElement): void {

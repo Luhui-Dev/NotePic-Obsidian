@@ -84,6 +84,12 @@ export default class NotePicOssPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "open-settings",
+      name: T.cmd.openSettings,
+      callback: () => this.openSettings(),
+    });
+
     this.registerEvent(
       this.app.workspace.on("editor-paste", (event, editor, info) => {
         const file = info.file;
@@ -140,6 +146,19 @@ export default class NotePicOssPlugin extends Plugin {
   }
 
   // -- public API used by ImagePanelView -------------------------------------
+
+  openSettings(): void {
+    // Obsidian's settings navigation is not exposed in the public SDK.
+    const { setting } = this.app as typeof this.app & {
+      setting?: { open?: () => void; openTabById?: (id: string) => void };
+    };
+    if (!setting?.open || !setting.openTabById) {
+      new Notice(t().notice.settingsUnavailable);
+      return;
+    }
+    setting.open();
+    setting.openTabById(this.manifest.id);
+  }
 
   /**
    * Open the image-management panel in the right sidebar, reusing any
