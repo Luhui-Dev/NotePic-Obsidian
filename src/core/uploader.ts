@@ -1,11 +1,11 @@
-// Aliyun OSS uploader. Mirrors notepic_oss/uploader.py:
+// Aliyun OSS and S3-compatible uploads share the NotePic object-key convention:
 //   key = `${prefix}/${sha256(data)[:24]}${ext}`  (prefix is optional)
 //   short-circuit via headObject(key)
-//   isOwnUrl tests custom_domain OR `${bucket}.${endpoint}`
 
 import { requestUrl } from "obsidian";
 import { sha256Hex24 } from "../util/hash";
 import { t } from "../i18n";
+import { encodeS3Path, signS3Request, type S3Addressing } from "./s3";
 
 export interface UploaderConfig {
   accessKeyId: string;
@@ -14,6 +14,11 @@ export interface UploaderConfig {
   bucket: string;
   prefix: string;       // may be empty; never starts/ends with "/"
   customDomain: string; // may be empty
+  s3?: {
+    region: string;
+    sessionToken: string;
+    addressing: S3Addressing;
+  };
 }
 
 const MIME: Record<string, string> = {
@@ -32,6 +37,18 @@ function hostFromEndpoint(endpoint: string): string {
   return endpoint.replace(/^https?:\/\//, "").replace(/\/+$/, "");
 }
 
+// A base URL may include a path for an S3 gateway or a public CDN.
+export function parseStorageUrl(value: string): URL {
+  const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+  if (!url.hostname || url.username || url.password || /[?#\\]/.test(value)
+      || (/^[a-z][a-z0-9+.-]*:\/\//i.test(value) && !/^https?:\/\//i.test(value))) {
+    throw new Error("Invalid storage URL");
+  }
+  // Keep any existing escaped path segments, but normalize their hex case for SigV4.
+  url.pathname = url.pathname.replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase()).replace(/\/+$/, "");
+  return url;
+}
+
 export class Uploader {
   constructor(public readonly config: UploaderConfig) {}
 
@@ -42,6 +59,9 @@ export class Uploader {
   }
 
   buildUrl(key: string): string {
+    if (this.config.s3) {
+      return this.s3ObjectUrl(key, this.config.customDomain).href;
+    }
     if (this.config.customDomain) {
       let d = this.config.customDomain;
       if (!/^https?:\/\//.test(d)) d = "https://" + d;
@@ -56,8 +76,31 @@ export class Uploader {
     return `https://${this.config.bucket}.${host}/${encodeObjectKey(key)}`;
   }
 
+  private s3ObjectUrl(key: string, publicBase = ""): URL {
+    const { bucket, endpoint, s3 } = this.config;
+    const url = parseStorageUrl(publicBase || endpoint);
+    const path = url.pathname.replace(/\/+$/, "");
+    if (!publicBase && s3?.addressing === "virtual") {
+      const hostname = bucket + "." + url.hostname;
+      url.hostname = hostname;
+      if (url.hostname !== hostname) throw new Error("Invalid virtual-hosted S3 bucket or endpoint");
+    }
+    const bucketPath = !publicBase && s3?.addressing === "path" ? "/" + encodeS3Path(bucket) : "";
+    url.pathname = path + bucketPath + "/" + encodeS3Path(key);
+    return url;
+  }
+
   isOwnUrl(url: string): boolean {
     if (!url) return false;
+    if (this.config.s3) {
+      try {
+        const target = new URL(url);
+        const matches = (base: URL) => target.origin === base.origin && target.pathname.startsWith(base.pathname);
+        return matches(this.s3ObjectUrl("", this.config.customDomain)) || matches(this.s3ObjectUrl(""));
+      } catch {
+        return false;
+      }
+    }
     if (this.config.customDomain && url.includes(this.config.customDomain)) return true;
     const host = hostFromEndpoint(this.config.endpoint);
     return url.includes(`${this.config.bucket}.`) && url.includes(host);
@@ -68,21 +111,7 @@ export class Uploader {
     const hash = await sha256Hex24(bytes);
     const key = this.buildKey(hash, ext);
 
-    // Short-circuit if the object already exists.
-    let exists = false;
-    try {
-      await this.request("HEAD", key);
-      exists = true;
-    } catch (e: unknown) {
-      const status = (e as { status?: number; code?: string })?.status;
-      const code = (e as { code?: string })?.code;
-      if (status !== 404 && code !== "NoSuchKey") {
-        // Propagate auth / network / CORS errors so the UI can show them.
-        throw e;
-      }
-    }
-
-    if (!exists) {
+    if (!(await this.exists(key))) {
       const normalised = ext.startsWith(".") ? ext.toLowerCase() : "." + ext.toLowerCase();
       const headers: Record<string, string> = {};
       const mime = MIME[normalised];
@@ -93,13 +122,35 @@ export class Uploader {
     return this.buildUrl(key);
   }
 
-  /** Probe: PUT then HEAD then DELETE a 1-byte object to validate creds + CORS. */
+  private async exists(key: string): Promise<boolean> {
+    try {
+      await this.request("HEAD", key);
+      return true;
+    } catch (error) {
+      const { status, code } = error as { status?: number; code?: string };
+      if (status === 404 || code === "NoSuchKey") return false;
+      if (this.config.s3 && status === 403) {
+        throw new Error(t().reason.s3HeadForbidden);
+      }
+      throw error;
+    }
+  }
+
+  /** Verify object access and clean up even if the read check fails. */
   async probe(): Promise<void> {
-    const key = (this.config.prefix ? this.config.prefix + "/" : "") + ".notepic-oss-probe";
-    const headers = { "Content-Type": "text/plain" };
-    await this.request("PUT", key, headers, new Uint8Array([0x4f]).buffer);
-    await this.request("HEAD", key);
-    await this.request("DELETE", key);
+    const nonce = crypto.getRandomValues(new Uint32Array(4)).join("-");
+    const prefix = this.config.prefix ? this.config.prefix + "/" : "";
+    const key = prefix + ".notepic-probe-" + nonce;
+    if (this.config.s3) {
+      // S3 must report a missing object as 404 for the upload deduplication check.
+      if (await this.exists(key)) throw new Error(t().reason.s3ProbeExists);
+    }
+    await this.request("PUT", key, { "Content-Type": "text/plain" }, new Uint8Array([0x4f]).buffer);
+    try {
+      await this.request("HEAD", key);
+    } finally {
+      await this.request("DELETE", key);
+    }
   }
 
   private async request(
@@ -108,11 +159,23 @@ export class Uploader {
     headers: Record<string, string> = {},
     body?: ArrayBuffer,
   ): Promise<void> {
-    const date = new Date().toUTCString();
-    const signedHeaders: Record<string, string> = { ...headers, Date: date };
-    signedHeaders.Authorization = await this.authorization(method, key, signedHeaders);
+    const { s3, accessKeyId, accessKeySecret } = this.config;
+    let url: string;
+    let signedHeaders: Record<string, string>;
+    if (s3) {
+      const target = this.s3ObjectUrl(key);
+      const lowerCaseHeaders = Object.fromEntries(Object.entries(headers)
+        .map(([name, value]) => [name.toLowerCase(), value]));
+      signedHeaders = await signS3Request({ ...s3, accessKeyId, accessKeySecret },
+        method, target, lowerCaseHeaders, body);
+      url = target.href;
+    } else {
+      signedHeaders = { ...headers, Date: new Date().toUTCString() };
+      signedHeaders.Authorization = await this.authorization(method, key, signedHeaders);
+      url = this.requestUrlForKey(key);
+    }
     const response = await requestUrl({
-      url: this.requestUrlForKey(key),
+      url,
       method,
       headers: signedHeaders,
       body,

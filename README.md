@@ -4,7 +4,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Upload pictures from your notes to Aliyun OSS, and clean up unused images across your Obsidian vault.
+Upload pictures from your notes to Aliyun OSS or S3-compatible storage, and clean up unused images across your Obsidian vault.
 
 [Open the Obsidian plugin listing](https://community.obsidian.md/plugins/notepic-oss)
 
@@ -23,21 +23,19 @@ Upload pictures from your notes to Aliyun OSS, and clean up unused images across
 
 ## Upload images to OSS
 
-Use this when you want your note’s images to load after you share the note or publish it to a blog. You’ll need an Aliyun OSS bucket.
+Use this when you want your note’s images to load after you share the note or publish it to a blog. Create a bucket with your storage provider first.
 
-1. Open **Settings → NotePic**. In **OSS credentials**, enter your Access Key ID, Access Key Secret, Endpoint, and Bucket. Under **Connection test**, click **Run test**.
-
-   <a href="assets/screenshots/oss-settings-en.png"><img src="assets/screenshots/oss-settings-en.png" alt="The four required OSS fields and the Run test button, with field values hidden" width="350" height="320"></a>
+1. Open **Settings → NotePic**. Under **Object storage**, select **S3-compatible storage** or **Alibaba Cloud OSS (native API)** and enter the connection settings. Under **Connection test**, click **Run test**.
 
 2. Open the note and click the NotePic icon. In **Current note**, select the images you want to upload, then click **Upload**.
 
    <a href="assets/screenshots/current-note-upload-en.png"><img src="assets/screenshots/current-note-upload-en.png" alt="Current note panel with images selected and the Upload button highlighted" width="301" height="320"></a>
 
-3. After the upload, NotePic replaces the selected image links with OSS URLs. Reopen the note and check that the images load. Local copies are kept unless you select **Also delete local files**.
+3. After the upload, NotePic replaces the selected image links with the generated image URLs. Reopen the note and check that the images load. Local copies are kept unless you select **Also delete local files**.
 
 ## Clean up unused images
 
-Use this to find leftover images across your vault. This workflow works without an OSS account.
+Use this to find leftover images across your vault. This workflow works without cloud storage.
 
 1. Open NotePic and choose **All assets → Unreferenced**.
 2. Expand a folder and open images to check what they are. Switch to **Referenced** if you want to inspect which files use an image.
@@ -53,8 +51,20 @@ In **Current note**, select a linked image, click **Download**, and choose where
 
 ## Setup help
 
+### S3-compatible storage
+
+New installations default to S3-compatible storage. Existing Alibaba Cloud OSS configurations continue to use the native API unless you switch the storage type.
+
+Select a preset for Amazon S3, Alibaba Cloud OSS, Tencent Cloud COS, Cloudflare R2, Volcengine TOS, or Backblaze B2. Use **Custom** to enter your own Endpoint, signing Region, bucket, credentials, and addressing style. Add a session token for temporary credentials. Each provider has its own saved settings.
+
+For the **Alibaba Cloud OSS** preset, enter your bucket's region (for example, `cn-hangzhou`) and RAM access keys. NotePic derives the S3-compatible Endpoint and uses virtual-hosted addressing. Use a custom domain or CDN address for inline image previews. [Alibaba Cloud setup guide](https://help.aliyun.com/en/oss/developer-reference/use-aws-sdks-to-access-oss)
+
+The API Endpoint handles signed uploads. Set **Public image base URL** to the bucket's public or CDN address when the upload endpoint cannot serve public images. Cloudflare R2 requires this field. Test a generated URL in a signed-out browser before publishing the note.
+
+On AWS S3, grant `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` for the relevant objects and `s3:ListBucket` on the bucket. The plugin needs a 404 when it checks for a missing object.
+
 <details>
-<summary>OSS settings and connection troubleshooting</summary>
+<summary>Alibaba Cloud OSS settings and connection troubleshooting</summary>
 
 To use OSS image hosting, open **Settings → NotePic** and fill in the following fields.
 

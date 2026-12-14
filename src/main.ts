@@ -10,7 +10,7 @@ import {
   addIcon,
 } from "obsidian";
 import {
-  DEFAULT_SETTINGS,
+  restoreSettings,
   NotePicOssSettingTab,
   NotePicOssSettings,
   buildUploaderConfig,
@@ -138,11 +138,17 @@ export default class NotePicOssPlugin extends Plugin {
 
   async loadSettings(): Promise<void> {
     const data = (await this.loadData()) as Partial<NotePicOssSettings> | null;
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, data ?? {});
+    this.settings = restoreSettings(data);
   }
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+  }
+
+  refreshImagePanels(): void {
+    for (const { view } of this.app.workspace.getLeavesOfType(VIEW_TYPE_NOTEPIC_OSS_PANEL)) {
+      if (view instanceof ImagePanelView) void view.refresh();
+    }
   }
 
   // -- public API used by ImagePanelView -------------------------------------

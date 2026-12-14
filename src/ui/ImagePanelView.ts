@@ -9,7 +9,7 @@ import type NotePicOssPlugin from "../main";
 import { scanNote, type PipelineResult, type ScannedItem } from "../core/pipeline";
 import { isScannableNote, isStructuredFile, scanFileImages, scanVaultImageAssets, type ImageAsset } from "../core/assetScanner";
 import { Uploader } from "../core/uploader";
-import { buildUploaderConfig } from "../settings";
+import { buildUploaderConfig, validateConfig, type NotePicOssSettings } from "../settings";
 import { collectSizes, fmtSize } from "../util/sizes";
 import { t } from "../i18n";
 import { downloadSelected, pickDownloadFolder } from "../core/downloader";
@@ -167,11 +167,11 @@ export class ImagePanelView extends ItemView {
 
     const items = scanNote(this.app, file, content, { obsidian: true });
     assignItemKeys(items);
-    // Short-circuit: if neither the set of refs nor their resolved status has
-    // changed, the displayed list would be byte-identical. Skip the disk
-    // stat() round-trip and the DOM rebuild — major win when the user is
-    // typing in a region of the note that has no images.
-    const signature = computeSignature(items);
+    // Skip the disk stat and DOM rebuild when the upload destination and
+    // resolved image references are unchanged.
+    const target = this.displayUploader?.config;
+    const destination = target ? [target.endpoint, target.bucket, target.customDomain, target.s3?.addressing] : [];
+    const signature = JSON.stringify([destination, computeSignature(items)]);
     if (signature === this.lastSignature && !opts.resetSelection) {
       return;
     }
@@ -221,10 +221,8 @@ export class ImagePanelView extends ItemView {
 
   private buildDisplayUploader(): Uploader | null {
     const s = this.plugin.settings;
-    if (!s.accessKeyId || !s.accessKeySecret || !s.endpoint || !s.bucket) {
-      return null;
-    }
     try {
+      if (validateConfig(s)) return null;
       return new Uploader(buildUploaderConfig(s));
     } catch {
       return null;
@@ -1125,12 +1123,14 @@ function folderChain(folder: string): string[] {
  */
 export function describeDomain(
   item: ScannedItem,
-  settings: { customDomain: string; endpoint: string; bucket: string },
+  settings: Pick<NotePicOssSettings, "customDomain" | "endpoint" | "bucket"> & Partial<NotePicOssSettings>,
   uploader: Uploader | null,
 ): { text: string; isOss: boolean } {
   const r = item.resolved;
   if (r.status === "local") {
-    const targetHost = computeTargetHost(settings);
+    const targetHost = settings.storageBackend === "s3"
+      ? s3TargetHost(uploader)
+      : computeTargetHost(settings);
     const T = t().panel;
     const text = targetHost
       ? `${T.localPrefix} ${T.targetArrow} ${targetHost}`
@@ -1144,6 +1144,11 @@ export function describeDomain(
     return { text: host, isOss };
   }
   return { text: "—", isOss: false };
+}
+
+function s3TargetHost(uploader: Uploader | null): string {
+  if (!uploader) return "";
+  try { return new URL(uploader.buildUrl("")).host; } catch { return ""; }
 }
 
 function computeTargetHost(settings: {

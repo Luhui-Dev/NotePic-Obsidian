@@ -1,8 +1,8 @@
 {
   "name": "notepic-oss-obsidian",
-  "version": "2.3.0",
+  "version": "2.4.2",
   "private": true,
-  "description": "Obsidian plugin that uploads images in the current note to Aliyun OSS and rewrites links in place.",
+  "description": "Obsidian plugin that uploads images in the current note to Aliyun OSS or S3-compatible storage and rewrites links in place.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",

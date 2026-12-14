@@ -4,7 +4,7 @@
 
 [English](README.md) · **简体中文**
 
-把笔记配图上传到阿里云 OSS，也可以清理整个 Obsidian 库里未被引用的图片。
+把笔记配图上传到阿里云 OSS 或 S3 兼容存储，也可以清理整个 Obsidian 库里未被引用的图片。
 
 [打开 Obsidian 社区插件页](https://community.obsidian.md/plugins/notepic-oss)
 
@@ -23,21 +23,19 @@
 
 ## OSS 图床上传
 
-如果你想把笔记分享出去或发布到博客，可以把配图上传到你的阿里云 OSS，让读者通过图片链接看到配图。开始前需要准备一个阿里云 OSS Bucket。
+如果你想把笔记分享出去或发布到博客，可以把配图上传到对象存储，让读者通过图片链接看到配图。开始前请先在服务商处创建存储桶。
 
-1. 打开「设置 → NotePic」，在「OSS 凭据」填写 Access Key ID、Access Key Secret、Endpoint 和 Bucket，然后在「连接测试」里点击「开始测试」。
-
-   <a href="assets/screenshots/oss-settings.png"><img src="assets/screenshots/oss-settings.png" alt="OSS 四个必填字段和开始测试按钮，输入值已遮盖" width="427" height="320"></a>
+1. 打开「设置 → NotePic」，在「对象存储」选择「S3 兼容存储」或「阿里云 OSS（原生接口）」并填写连接参数，然后在「连接测试」里点击「开始测试」。
 
 2. 打开笔记，点击 NotePic 图标，在「当前笔记」里勾选图片，再点「上传」。
 
    <a href="assets/screenshots/current-note-upload.png"><img src="assets/screenshots/current-note-upload.png" alt="当前笔记面板中的已选图片和上传按钮" width="240" height="320"></a>
 
-3. 上传后，NotePic 会将所选图片的引用更新为 OSS 链接。回到笔记确认图片能正常显示。只有勾选「同时删除本地文件」才会尝试清理本地原图。
+3. 上传后，NotePic 会将所选图片的引用更新为生成的图片链接。回到笔记确认图片能正常显示。只有勾选「同时删除本地文件」才会尝试清理本地原图。
 
 ## 清理全局图片资产
 
-删掉笔记里的图片后，本地附件可能还在。这个功能可以查找整个库里的残留图片，无需开通 OSS。
+删掉笔记里的图片后，本地附件可能还在。这个功能可以查找整个库里的残留图片，无需开通对象存储。
 
 1. 打开 NotePic，切到「全部资产 → 未被引用」。
 2. 展开文件夹，打开图片确认内容。想查看哪些文件用到了某张图，可以切到「已被引用」检查引用来源。
@@ -53,8 +51,20 @@
 
 ## 配置与排查
 
+### S3 兼容存储
+
+新安装默认选择「S3 兼容存储」。已有阿里云 OSS 配置升级后会继续使用原生接口，用户可在设置中切换。
+
+可选 Amazon S3、阿里云 OSS、腾讯云 COS、Cloudflare R2、火山引擎 TOS 和 Backblaze B2 预设。选「自定义」后，手动填写 Endpoint、签名区域、桶名、访问密钥，并选择桶寻址方式。使用临时凭据时还需填写会话令牌。每个服务商的参数独立保存。
+
+选择「阿里云 OSS」预设后，填写存储桶地域（例如 `cn-hangzhou`）和 RAM 访问密钥。NotePic 会生成 S3 兼容 Endpoint，并使用虚拟主机式寻址。需要在线预览图片时，请填写自定义域名或 CDN 地址。 [阿里云配置文档](https://help.aliyun.com/zh/oss/developer-reference/use-aws-sdks-to-access-oss)
+
+API Endpoint 用于签名上传。如果上传地址无法公开访问图片，请填写存储桶的「图片公开访问地址」或 CDN 地址。Cloudflare R2 必须填写此项。发布笔记前，可以用未登录的浏览器打开生成的图片 URL 检查效果。
+
+AWS S3 需要目标对象的 `s3:GetObject`、`s3:PutObject`、`s3:DeleteObject` 和目标桶的 `s3:ListBucket`。插件通过 404 判断对象还未上传。
+
 <details>
-<summary>OSS 字段说明和连接排查</summary>
+<summary>阿里云 OSS 字段说明和连接排查</summary>
 
 使用 OSS 上传模块时，打开 **设置 → NotePic**，填写以下字段：
 
