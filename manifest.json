@@ -1,7 +1,7 @@
 {
   "id": "notepic-oss",
   "name": "NotePic",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "minAppVersion": "1.8.7",
   "description": "Manage vault images, download linked images, and upload to S3-compatible storage.",
   "author": "Luhui Dev",

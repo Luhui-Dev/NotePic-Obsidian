@@ -1,20 +1,42 @@
 import { StateField, type EditorState } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import {
-  editorLivePreviewField, MarkdownRenderChild, setIcon, setTooltip,
+  type App, editorLivePreviewField, MarkdownRenderChild, Menu, type MenuItem, Notice, setIcon, setTooltip,
   type MarkdownPostProcessor, type MarkdownSectionInformation,
 } from "obsidian";
 import { alignmentChange, isStandaloneImage, readImageAlignment, type ImageAlignment } from "../core/imageAlignment";
+import { imageSize, resizableImageAt, resizeImage } from "../core/imageSize";
 import { scan } from "../core/scanner";
+import { NOTEPIC_ICON_ID } from "./brandIcon";
+import { ImageWidthModal } from "./ImageWidthModal";
 import { t } from "../i18n";
 
 const ALIGNMENT_ATTRIBUTE = "data-notepic-align";
 const IMAGE_EMBED = ".image-embed";
+const RESIZE_TOOLBAR_WIDTH = 224;
 const ALIGNMENT_ICONS = {
   left: "align-left",
   center: "align-center",
   right: "align-right",
 } satisfies Record<ImageAlignment, string>;
+
+const IMAGE_MENU_SECTION = "notepic-image-actions";
+const ALIGNMENTS = Object.keys(ALIGNMENT_ICONS) as ImageAlignment[];
+const SIZE_STEPS = [
+  { action: "shrink", icon: "minus", factor: 0.9 },
+  { action: "grow", icon: "plus", factor: 1.1 },
+] as const;
+
+function imageMenuGroup(menu: Menu, label: string, icon: string, populate: (group: Menu) => void): void {
+  let submenu: Menu | undefined;
+  menu.addItem((item) => {
+    item.setSection(IMAGE_MENU_SECTION).setTitle(label).setIcon(icon);
+    // Obsidian uses this for its own submenus, but older SDK types omit it.
+    submenu = (item as MenuItem & { setSubmenu?: () => Menu }).setSubmenu?.();
+    if (!submenu) item.setIsLabel(true);
+  });
+  populate(submenu ?? menu);
+}
 
 function layoutMarkerDecorations(state: EditorState): DecorationSet {
   if (!state.field(editorLivePreviewField, false)) return Decoration.none;
@@ -50,13 +72,71 @@ function applyAlignment(element: HTMLElement, alignment?: ImageAlignment): void 
   else element.removeAttribute(ALIGNMENT_ATTRIBUTE);
 }
 
-const imageAlignmentWidgets = ViewPlugin.fromClass(class {
+class ImageToolbar {
   private observer: MutationObserver;
   private queued = false;
   private destroyed = false;
   private images = new Map<HTMLElement, HTMLDivElement | undefined>();
 
-  constructor(private readonly view: EditorView) {
+  private sizeOpenAt?: number;
+  private sizeModal?: ImageWidthModal;
+  private closeSizeOutside = (event: PointerEvent) => {
+    const target = event.target as Element | null;
+    if (target?.closest(".notepic-image-layout") && this.view.contentDOM.contains(target)) return;
+    this.closeSize();
+  };
+
+  private openImageMenu = (event: MouseEvent) => {
+    if (!this.view.state.field(editorLivePreviewField, false) || typeof Menu.forEvent !== "function") return;
+    const target = event.target as Element | null;
+    const element = target?.closest?.<HTMLElement>(IMAGE_EMBED);
+    if (!element || !target?.closest(".image-wrapper") || element.closest(".markdown-embed")) return;
+    if (!element.querySelector(":scope > .embed-actions")) return;
+    const source = this.sourceLine(element);
+    if (!source) return;
+    const size = this.resizeSource(element);
+    if (!source.standalone && !size) return;
+    const snapshot = this.view.state.doc;
+
+    // The native image handler and NotePic share the menu for this event.
+    // Register during capture so this also works if the widget handles the event itself.
+    const menu = Menu.forEvent(event);
+    // The desktop system menu drops SVG icons. Use Obsidian's renderer for this menu.
+    menu.setUseNativeMenu?.(false);
+    menu.addItem((item) => item.setSection(IMAGE_MENU_SECTION)
+      .setTitle("NotePic").setIcon(NOTEPIC_ICON_ID).setIsLabel(true));
+    const labels = t();
+    const onCurrentImage = (action: () => void) => () => {
+      if (!this.destroyed && this.view.state.doc === snapshot) action();
+    };
+
+    if (source.standalone) {
+      const selected = source.previous && readImageAlignment(source.previous.text);
+      imageMenuGroup(menu, labels.imageAlignment.menu, "panels-top-left", (group) => {
+        for (const alignment of ALIGNMENTS) {
+          group.addItem((item) => item.setSection(IMAGE_MENU_SECTION)
+            .setTitle(labels.imageAlignment[alignment]).setIcon(ALIGNMENT_ICONS[alignment])
+            .setChecked(selected === alignment).onClick(onCurrentImage(() => this.writeAlignment(source, alignment))));
+        }
+      });
+    }
+    if (size) {
+      imageMenuGroup(menu, labels.imageSize.resize, "scaling", (group) => {
+        for (const { action, icon, factor } of SIZE_STEPS) {
+          group.addItem((item) => item.setSection(IMAGE_MENU_SECTION)
+            .setTitle(labels.imageSize[action]).setIcon(icon)
+            .onClick(onCurrentImage(() => this.writeSize(size, size.size.width * factor))));
+        }
+        group.addItem((item) => item.setSection(IMAGE_MENU_SECTION)
+          .setTitle(labels.imageSize.custom).setIcon("ruler")
+          .onClick(onCurrentImage(() => this.openCustomWidth(size))));
+      });
+    }
+  };
+
+  constructor(private readonly view: EditorView, private readonly app: App) {
+    view.dom.ownerDocument.addEventListener("pointerdown", this.closeSizeOutside, true);
+    view.contentDOM.addEventListener("contextmenu", this.openImageMenu, true);
     // Obsidian can fill or replace a widget's toolbar after CodeMirror draws it.
     this.observer = new MutationObserver((changes) => {
       if (changes.some(({ target }) => !(target as Element).closest?.(".notepic-image-layout"))) {
@@ -68,7 +148,10 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
   }
 
   update(update: ViewUpdate): void {
-    if (update.docChanged || update.viewportChanged
+    if (this.sizeOpenAt !== undefined && update.docChanged) {
+      this.sizeOpenAt = update.changes.mapPos(this.sizeOpenAt, -1);
+    }
+    if (update.docChanged || update.viewportChanged || update.geometryChanged
         || update.startState.field(editorLivePreviewField, false) !== update.state.field(editorLivePreviewField, false)) {
       this.schedule();
     }
@@ -77,6 +160,9 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
   destroy(): void {
     this.destroyed = true;
     this.observer.disconnect();
+    this.view.dom.ownerDocument.removeEventListener("pointerdown", this.closeSizeOutside, true);
+    this.view.contentDOM.removeEventListener("contextmenu", this.openImageMenu, true);
+    this.sizeModal?.close();
     for (const [image, controls] of this.images) {
       applyAlignment(image);
       controls?.remove();
@@ -98,10 +184,13 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
     // Use the editor's DOM position, so repeated links resolve to their own lines.
     try {
       const doc = this.view.state.doc;
-      const line = doc.lineAt(this.view.posAtDOM(element));
-      if (!isStandaloneImage(line.text)) return;
+      const position = this.view.posAtDOM(element);
+      const line = doc.lineAt(position);
+      const standalone = isStandaloneImage(line.text);
+      const ref = resizableImageAt(line.text, position - line.from);
+      if (!standalone && !ref) return;
       const previous = line.number > 1 ? doc.line(line.number - 1) : undefined;
-      return { line, previous };
+      return { line, previous, standalone, ref };
     } catch {
       return;
     }
@@ -119,7 +208,7 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
         const source = this.sourceLine(element);
         if (!source) continue;
         const toolbar = embed?.querySelector<HTMLElement>(":scope > .embed-actions");
-        const alignment = source.previous && readImageAlignment(source.previous.text);
+        const alignment = source.standalone && source.previous ? readImageAlignment(source.previous.text) : undefined;
         if (!alignment && !toolbar) continue;
 
         active.add(element);
@@ -128,6 +217,16 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
         if (controls?.parentElement !== toolbar) {
           controls?.remove();
           controls = toolbar ? this.addControls(toolbar, element) : undefined;
+        }
+        if (controls) {
+          const imageBox = image.getBoundingClientRect();
+          const viewport = this.view.scrollDOM.getBoundingClientRect();
+          controls.classList.toggle("notepic-image-toolbar-start",
+            imageBox.right - viewport.left < RESIZE_TOOLBAR_WIDTH
+            && viewport.right - imageBox.left > imageBox.right - viewport.left);
+          const alignmentTrigger = controls.querySelector<HTMLButtonElement>(".notepic-image-layout-trigger");
+          if (alignmentTrigger) alignmentTrigger.hidden = !source.standalone;
+          this.syncSizeControls(controls, source.ref ? source.line.from + source.ref.from : undefined);
         }
         for (const button of controls?.querySelectorAll<HTMLButtonElement>("[data-alignment]") ?? []) {
           button.setAttribute("aria-pressed", String(button.dataset.alignment === alignment));
@@ -141,6 +240,114 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
       controls?.remove();
       this.images.delete(element);
     }
+  }
+
+  private closeSize(): void {
+    if (this.sizeOpenAt === undefined) return;
+    this.sizeOpenAt = undefined;
+    this.schedule();
+  }
+
+  private syncSizeControls(root: HTMLElement, position?: number): void {
+    const trigger = root.querySelector<HTMLButtonElement>(".notepic-image-size-trigger");
+    const actions = root.querySelector<HTMLElement>(".notepic-image-size-choices");
+    if (!trigger || !actions) return;
+    trigger.hidden = position === undefined;
+    const open = position !== undefined && this.sizeOpenAt === position;
+    trigger.setAttribute("aria-expanded", String(open));
+    actions.hidden = !open;
+  }
+
+  private resizeSource(element: HTMLElement) {
+    const source = this.sourceLine(element);
+    const image = element.querySelector<HTMLImageElement>("img[src]");
+    if (!source?.ref || !image) return;
+    const bounds = image.getBoundingClientRect();
+    const size = imageSize(source.ref, bounds, { width: image.naturalWidth, height: image.naturalHeight });
+    if (!size) return;
+    return { ref: source.ref, size, from: source.line.from + source.ref.from };
+  }
+
+  private writeSize(source: NonNullable<ReturnType<ImageToolbar["resizeSource"]>>, width: number): void {
+    const { ref, size, from } = source;
+    const insert = resizeImage(ref, size, width);
+    if (!insert || insert === ref.originalText) return;
+    const changes = this.view.state.changes({ from, to: from + ref.originalText.length, insert });
+    this.view.dispatch({ changes, selection: this.view.state.selection.map(changes, 1), userEvent: "input" });
+  }
+
+  private openCustomWidth(source: NonNullable<ReturnType<ImageToolbar["resizeSource"]>>): void {
+    const snapshot = this.view.state.doc;
+    this.closeSize();
+    this.sizeModal?.close();
+    this.sizeModal = new ImageWidthModal(this.app, source.size.width, (width) => {
+      if (this.destroyed || this.view.state.doc !== snapshot) {
+        new Notice(t().imageSize.changed);
+        return;
+      }
+      this.writeSize(source, width);
+      this.view.focus();
+    });
+    this.sizeModal.open();
+  }
+
+  private writeAlignment(source: NonNullable<ReturnType<ImageToolbar["sourceLine"]>>, alignment: ImageAlignment): void {
+    const edit = alignmentChange(source.line, source.previous, alignment);
+    if (!edit) return;
+    const changes = this.view.state.changes(edit);
+    this.view.dispatch({ changes, selection: this.view.state.selection.map(changes, 1), userEvent: "input" });
+    this.view.focus();
+  }
+
+  private addSizeControls(root: HTMLElement, element: HTMLElement, closeLayout: () => void): void {
+    const texts = t().imageSize;
+    const doc = root.ownerDocument;
+    const makeButton = (label: string, icon: string) => {
+      const button = doc.createElement("button");
+      button.type = "button";
+      button.className = "clickable-icon";
+      button.setAttribute("aria-label", label);
+      setIcon(button, icon);
+      setTooltip(button, label);
+      return button;
+    };
+    const trigger = makeButton(texts.resize, "scaling");
+    trigger.classList.add("notepic-image-size-trigger");
+    trigger.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+
+    const actions = doc.createElement("div");
+    actions.className = "notepic-image-size-choices";
+    actions.hidden = true;
+    actions.setAttribute("role", "group");
+    actions.setAttribute("aria-label", texts.resize);
+    trigger.addEventListener("click", () => {
+      const source = this.resizeSource(element);
+      if (!source) return;
+      const wasOpen = this.sizeOpenAt === source.from;
+      closeLayout();
+      this.closeSize();
+      if (!wasOpen) {
+        this.sizeOpenAt = source.from;
+        this.syncSizeControls(root, source.from);
+      }
+    });
+    for (const { action, icon, factor } of SIZE_STEPS) {
+      const button = makeButton(texts[action], icon);
+      button.addEventListener("click", () => {
+        const source = this.resizeSource(element);
+        if (source) this.writeSize(source, source.size.width * factor);
+      });
+      actions.append(button);
+    }
+    const custom = makeButton(texts.custom, "ruler");
+    custom.addEventListener("click", () => {
+      const source = this.resizeSource(element);
+      if (!source) return;
+      this.openCustomWidth(source);
+    });
+    actions.append(custom);
+    root.append(trigger, actions);
   }
 
   private addControls(toolbar: HTMLElement, element: HTMLElement): HTMLDivElement {
@@ -165,7 +372,10 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
       choices.hidden = !open;
       trigger.setAttribute("aria-expanded", String(open));
     };
-    trigger.addEventListener("click", () => setOpen(choices.hidden));
+    trigger.addEventListener("click", () => {
+      this.closeSize();
+      setOpen(choices.hidden);
+    });
     root.addEventListener("mousedown", (event) => {
       // Preserve the image widget and editor selection while using its controls.
       event.preventDefault();
@@ -179,13 +389,19 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
       if (!root.contains(event.relatedTarget as Node | null)) setOpen(false);
     });
     root.addEventListener("keydown", (event) => {
-      if (event.key !== "Escape" || choices.hidden) return;
+      if (event.key !== "Escape") return;
+      const sizeTrigger = root.querySelector<HTMLButtonElement>('.notepic-image-size-trigger[aria-expanded="true"]');
+      if (sizeTrigger) {
+        this.closeSize();
+        sizeTrigger.focus();
+      } else if (!choices.hidden) {
+        setOpen(false);
+        trigger.focus();
+      } else return;
       event.stopPropagation();
-      setOpen(false);
-      trigger.focus();
     });
 
-    for (const alignment of Object.keys(ALIGNMENT_ICONS) as ImageAlignment[]) {
+    for (const alignment of ALIGNMENTS) {
       const button = doc.createElement("button");
       button.type = "button";
       button.className = "clickable-icon";
@@ -196,28 +412,22 @@ const imageAlignmentWidgets = ViewPlugin.fromClass(class {
       button.addEventListener("click", () => {
         const source = this.sourceLine(element);
         if (!source) return;
-        const edit = alignmentChange(source.line, source.previous, alignment);
-        if (edit) {
-          const changes = this.view.state.changes(edit);
-          this.view.dispatch({
-            changes,
-            selection: this.view.state.selection.map(changes, 1),
-            userEvent: "input",
-          });
-        }
         setOpen(false);
-        this.view.focus();
+        this.writeAlignment(source, alignment);
       });
       choices.append(button);
     }
 
     root.append(trigger, choices);
+    this.addSizeControls(root, element, () => setOpen(false));
     toolbar.append(root);
     return root;
   }
-});
+}
 
-export const imageAlignmentEditor = [layoutMarkers, imageAlignmentWidgets];
+export function imageAlignmentEditor(app: App) {
+  return [layoutMarkers, ViewPlugin.define((view) => new ImageToolbar(view, app))];
+}
 
 class PreviewAlignment extends MarkdownRenderChild {
   private observer?: MutationObserver;

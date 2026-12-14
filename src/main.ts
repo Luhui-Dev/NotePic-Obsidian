@@ -42,7 +42,7 @@ export default class NotePicOssPlugin extends Plugin {
     await this.loadSettings();
 
     this.addSettingTab(new NotePicOssSettingTab(this.app, this));
-    this.registerEditorExtension(imageAlignmentEditor);
+    this.registerEditorExtension(imageAlignmentEditor(this.app));
     this.registerMarkdownPostProcessor(renderImageAlignment);
 
     const T = t();
