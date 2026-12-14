@@ -45,6 +45,8 @@
 
    <a href="assets/screenshots/vault-cleanup.png"><img src="assets/screenshots/vault-cleanup.png" alt="全部资产面板中的未被引用筛选和删除按钮" width="195" height="320"></a>
 
+全库扫描会检查 Canvas 的文件节点、分组背景、文本卡片，以及 Bases 中明确写出的图片路径和链接。扫描不会执行公式，按每行属性动态生成的图片路径需在删除前手动核对。
+
 ## 保存外链图片
 
 在「当前笔记」勾选一张外链图片，点击「下载」，再选择保存位置。笔记里的原图片链接会保留。

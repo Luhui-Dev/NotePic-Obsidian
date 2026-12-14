@@ -45,6 +45,8 @@ Use this to find leftover images across your vault. This workflow works without 
 
    <a href="assets/screenshots/vault-cleanup-en.png"><img src="assets/screenshots/vault-cleanup-en.png" alt="All assets panel with the Unreferenced filter and Delete button highlighted" width="207" height="320"></a>
 
+The vault scan includes Canvas file nodes, group backgrounds and text cards, plus static image paths and links in Bases. It does not evaluate formulas that compute paths from row properties. Check those images manually before deleting them.
+
 ## Save a copy of a linked image
 
 In **Current note**, select a linked image, click **Download**, and choose where to save it. The image link in the note stays as it is.

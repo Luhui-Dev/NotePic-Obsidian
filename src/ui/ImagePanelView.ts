@@ -7,7 +7,7 @@ import { NOTEPIC_ICON_ID } from "./brandIcon";
 import { ItemView, MarkdownView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type NotePicOssPlugin from "../main";
 import { scanNote, type PipelineResult, type ScannedItem } from "../core/pipeline";
-import { scanVaultImageAssets, type ImageAsset } from "../core/assetScanner";
+import { isScannableNote, isStructuredFile, scanFileImages, scanVaultImageAssets, type ImageAsset } from "../core/assetScanner";
 import { Uploader } from "../core/uploader";
 import { buildUploaderConfig } from "../settings";
 import { collectSizes, fmtSize } from "../util/sizes";
@@ -22,15 +22,9 @@ type PanelMode = "note" | "assets";
 type Filter = "all" | "local" | "pending" | "missing";
 type AssetFilter = "all" | "unreferenced" | "referenced";
 
-const SUPPORTED_EXTS = new Set(["md", "mdx", "markdown", "html", "htm"]);
-
-function isSupported(file: TFile | null): file is TFile {
-  if (!file) return false;
-  return SUPPORTED_EXTS.has(file.extension.toLowerCase());
-}
-
 export class ImagePanelView extends ItemView {
   private currentFile: TFile | null = null;
+  private fileImages: ReturnType<typeof scanFileImages> | null = null;
   private items: ScannedItem[] = [];
   private sizes = new Map<ScannedItem, number>();
   // checked / busyItems are keyed by a *stable* signature (see itemKey) so
@@ -45,6 +39,7 @@ export class ImagePanelView extends ItemView {
   private expandedFolders = new Set<string>();
   private expandedAssetReferences = new Set<string>();
   private assetsBusy = false;
+  private skippedSources: string[] = [];
   private assetDeleteModal: DeleteAssetsModal | null = null;
   private scanToken = 0;
   // Signature of the last rendered item list — when an incoming rescan has
@@ -89,6 +84,12 @@ export class ImagePanelView extends ItemView {
         void this.rescan({ resetSelection: false });
       }),
     );
+    // Canvas and Bases saves do not always emit metadata changes.
+    this.registerEvent(this.app.vault.on("modify", file => {
+      if (this.mode === "note" && file instanceof TFile && file === this.currentFile && isStructuredFile(file)) {
+        void this.refresh();
+      }
+    }));
     // Pick up the file that's already open when the panel mounts.
     const active = this.app.workspace.getActiveFile();
     await this.onActiveFileChange(active ?? null);
@@ -125,11 +126,19 @@ export class ImagePanelView extends ItemView {
     await this.rescan({ resetSelection: true });
   }
 
+  private supportsCurrentFile(file: TFile | null): file is TFile {
+    if (!file || !isScannableNote(file)) return false;
+    if (file.extension.toLowerCase() === "md" || isStructuredFile(file)) return true;
+    // Extra extensions require a Markdown editor supplied by another plugin.
+    return this.app.workspace.getLeavesOfType("markdown").some(({ view }) =>
+      view instanceof MarkdownView && view.file?.path === file.path);
+  }
+
   private async rescan(opts: { resetSelection: boolean }): Promise<void> {
     const token = ++this.scanToken;
     this.displayUploader = this.buildDisplayUploader();
 
-    if (!isSupported(this.currentFile)) {
+    if (!this.supportsCurrentFile(this.currentFile)) {
       this.items = [];
       this.sizes = new Map();
       this.lastSignature = null;
@@ -138,6 +147,20 @@ export class ImagePanelView extends ItemView {
     }
 
     const file = this.currentFile;
+    if (isStructuredFile(file)) {
+      this.items = [];
+      this.lastSignature = null;
+      try {
+        const content = await this.app.vault.cachedRead(file);
+        if (token !== this.scanToken) return;
+        this.fileImages = scanFileImages(this.app, file, content);
+      } catch {
+        if (token !== this.scanToken) return;
+        this.fileImages = null;
+      }
+      this.render();
+      return;
+    }
     // Prefer the live editor buffer if the file is currently open.
     const content = await this.readContent(file);
     if (token !== this.scanToken) return;
@@ -227,8 +250,12 @@ export class ImagePanelView extends ItemView {
       this.renderEmpty(contentEl, t().panel.emptyNoFile);
       return;
     }
-    if (!isSupported(this.currentFile)) {
+    if (!this.supportsCurrentFile(this.currentFile)) {
       this.renderEmpty(contentEl, t().panel.emptyUnsupported);
+      return;
+    }
+    if (isStructuredFile(this.currentFile)) {
+      this.renderFileImages(contentEl, this.currentFile);
       return;
     }
     const titleText = t().panel.titleWithFile(this.currentFile.basename, this.items.length);
@@ -243,6 +270,49 @@ export class ImagePanelView extends ItemView {
     const listEl = contentEl.createDiv({ cls: "mdoss-list mdoss-panel-list" });
     this.renderList(listEl);
     this.renderFooter(contentEl);
+  }
+
+  // No editor offsets exist for decoded JSON/YAML. Keep these rows read-only.
+  private renderFileImages(parent: HTMLElement, file: TFile): void {
+    const T = t().panel;
+    if (!this.fileImages) {
+      this.renderEmpty(parent, T.assets.scanIncomplete(file.path));
+      return;
+    }
+    parent.createDiv({ cls: "mdoss-panel-title", text: T.titleWithFile(file.basename, this.fileImages.length) });
+    if (!this.fileImages.length) {
+      this.renderEmpty(parent, T.emptyStatic);
+      return;
+    }
+    const list = parent.createDiv({ cls: "mdoss-list mdoss-panel-list" });
+    for (const item of this.fileImages) {
+      const { ref, resolved } = item;
+      const row = list.createDiv({ cls: "mdoss-row mdoss-panel-row mdoss-readonly-row" });
+      const local = resolved.status === "local" ? resolved.file : null;
+      if (local) {
+        const img = row.createEl("img", { cls: "mdoss-thumb mdoss-panel-thumb mdoss-openable-thumb" });
+        img.src = this.app.vault.getResourcePath(local);
+        img.loading = "lazy";
+        setButtonTooltip(img, T.assets.open);
+        img.onclick = () => void this.openReference(local.path);
+      } else {
+        row.createDiv({ cls: "mdoss-thumb-placeholder mdoss-panel-thumb", text: resolved.status === "remote" ? "🌐" : "—" });
+      }
+      const meta = row.createDiv({ cls: "mdoss-meta" });
+      const name = meta.createDiv({ cls: "mdoss-name", text: local?.name ?? ref.rawUrl });
+      name.setAttr("title", local?.path ?? ref.rawUrl);
+      if (local) {
+        name.addClass("mdoss-openable-text");
+        name.onclick = () => void this.openReference(local.path);
+      }
+      const sub = meta.createDiv({ cls: "mdoss-sub" });
+      sub.createSpan({ text: kindLabel(item) });
+      if (local) sub.createSpan({ text: fmtSize(local.stat.size) });
+      row.createSpan({
+        cls: `mdoss-badge ${badgeClass(item, this.displayUploader)}`,
+        text: badgeLabel(item, this.displayUploader),
+      });
+    }
   }
 
   private renderHeader(parent: HTMLElement): void {
@@ -577,9 +647,11 @@ export class ImagePanelView extends ItemView {
     this.assetsBusy = true;
     this.render();
     try {
-      const assets = await scanVaultImageAssets(this.app);
+      const skipped: string[] = [];
+      const assets = await scanVaultImageAssets(this.app, (path) => skipped.push(path));
       if (token !== this.scanToken) return;
       this.assets = assets;
+      this.skippedSources = skipped;
       if (this.expandedFolders.size === 0) {
         for (const asset of assets) {
           for (const folder of folderChain(asset.folder)) this.expandedFolders.add(folder);
@@ -603,6 +675,9 @@ export class ImagePanelView extends ItemView {
     if (this.assetsBusy) {
       this.renderEmpty(parent, T.scanning);
       return;
+    }
+    if (this.skippedSources.length) {
+      parent.createDiv({ cls: "mod-warning", text: T.scanIncomplete(this.skippedSources.join(", ")) });
     }
     this.renderAssetChips(parent);
     const visible = this.visibleAssets();
@@ -944,6 +1019,9 @@ function isOwnRemote(item: ScannedItem, uploader: Uploader | null): boolean {
 function kindLabel(it: { ref: { kind: string } }): string {
   const M = t().panel;
   switch (it.ref.kind) {
+    case "canvas-file": return M.kind_canvasFile;
+    case "canvas-background": return M.kind_canvasBackground;
+    case "base": return M.kind_base;
     case "wikilink": return M.kind_wikilink;
     case "md": return M.kind_md;
     case "html": return M.kind_html;
@@ -951,7 +1029,7 @@ function kindLabel(it: { ref: { kind: string } }): string {
   }
 }
 
-function badgeLabel(it: ScannedItem, uploader: Uploader | null): string {
+function badgeLabel(it: Pick<ScannedItem, "resolved">, uploader: Uploader | null): string {
   const M = t().panel;
   switch (it.resolved.status) {
     case "local": return M.badge_local;
@@ -961,7 +1039,7 @@ function badgeLabel(it: ScannedItem, uploader: Uploader | null): string {
   }
 }
 
-function badgeClass(it: ScannedItem, uploader: Uploader | null): string {
+function badgeClass(it: Pick<ScannedItem, "resolved">, uploader: Uploader | null): string {
   switch (it.resolved.status) {
     case "local": return "is-local";
     case "remote": return uploader && uploader.isOwnUrl(it.resolved.url) ? "is-oss" : "is-remote";

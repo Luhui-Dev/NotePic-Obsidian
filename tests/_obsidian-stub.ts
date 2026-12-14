@@ -44,3 +44,9 @@ export class Notice { constructor(_msg: string, _t?: number) {} hide() {} notice
 export class MarkdownView {}
 export class Menu {}
 export type Editor = unknown;
+export { parse as parseYaml } from "yaml";
+
+export class ItemView {
+  registerEvent() {}
+}
+export function setIcon() {}

@@ -1,6 +1,8 @@
 import { App, TFile } from "obsidian";
-import { scanNote } from "./pipeline";
-import { IMAGE_EXTS } from "./regex";
+import { scan } from "./scanner";
+import { Resolver } from "./resolver";
+import { structuredLinks, type AssetLink } from "./structuredAssets";
+import { IMAGE_EXTS, extractExt } from "./regex";
 
 export type ImageAssetStatus = "referenced" | "unreferenced";
 
@@ -21,13 +23,38 @@ export interface ImageAsset {
   references: ImageAssetReference[];
 }
 
-const NOTE_EXTS = new Set(["md", "mdx", "markdown", "html", "htm"]);
+const NOTE_EXTS = new Set(["md", "mdx", "markdown", "html", "htm", "canvas", "base"]);
 
 function isImageFile(file: TFile): boolean {
   return IMAGE_EXTS.has("." + file.extension.toLowerCase());
 }
 
-function isScannableNote(file: TFile): boolean {
+export function isStructuredFile(file: TFile): boolean {
+  return ["canvas", "base"].includes(file.extension.toLowerCase());
+}
+
+export function scanFileImages(app: App, file: TFile, content: string) {
+  const ext = file.extension.toLowerCase();
+  const links: AssetLink[] = isStructuredFile(file)
+    ? structuredLinks(ext, content)
+    : scan(content, { obsidian: true, html: ext === "html" || ext === "htm" });
+  const resolver = new Resolver(app, file.path);
+  return links.map(ref => {
+    const { kind, rawUrl } = ref;
+    const vaultPath = kind === "canvas-file" || kind === "canvas-background" || kind === "base";
+    // Prefer exact vault-root paths over same-named siblings.
+    const exact = vaultPath ? app.vault.getAbstractFileByPath(rawUrl) : null;
+    const resolved = exact instanceof TFile
+      ? { status: "local" as const, file: exact }
+      : resolver.resolve({ kind: vaultPath ? "md" : kind, rawUrl });
+    return { ref, resolved };
+  }).filter(({ ref, resolved }) => {
+    if (resolved.status === "local") return isImageFile(resolved.file);
+    return resolved.status !== "skip" && IMAGE_EXTS.has(extractExt(ref.rawUrl));
+  });
+}
+
+export function isScannableNote(file: TFile): boolean {
   return NOTE_EXTS.has(file.extension.toLowerCase());
 }
 
@@ -36,7 +63,10 @@ function folderOf(path: string): string {
   return idx === -1 ? "" : path.slice(0, idx);
 }
 
-export async function scanVaultImageAssets(app: App): Promise<ImageAsset[]> {
+export async function scanVaultImageAssets(
+  app: App,
+  onSkipped?: (path: string) => void,
+): Promise<ImageAsset[]> {
   const files = app.vault.getFiles();
   const images = files.filter(isImageFile);
   const imagePaths = new Set(images.map((f) => f.path));
@@ -44,16 +74,23 @@ export async function scanVaultImageAssets(app: App): Promise<ImageAsset[]> {
 
   for (const note of files.filter(isScannableNote)) {
     const content = await app.vault.cachedRead(note);
-    const items = scanNote(app, note, content, { obsidian: true });
-    for (const item of items) {
-      if (item.resolved.status !== "local") continue;
-      const target = item.resolved.file.path;
+    let items;
+    try {
+      items = scanFileImages(app, note, content);
+    } catch (error) {
+      if (!isStructuredFile(note)) throw error;
+      onSkipped?.(note.path);
+      continue;
+    }
+    for (const { ref: { kind, rawUrl }, resolved } of items) {
+      if (resolved.status !== "local") continue;
+      const target = resolved.file.path;
       if (!imagePaths.has(target)) continue;
       const refs = refsByPath.get(target) ?? [];
       refs.push({
         sourcePath: note.path,
-        rawUrl: item.ref.rawUrl,
-        kind: item.ref.kind,
+        rawUrl,
+        kind,
       });
       refsByPath.set(target, refs);
     }

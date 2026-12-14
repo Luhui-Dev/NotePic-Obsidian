@@ -313,6 +313,10 @@
   padding: 0.4rem;
 }
 
+.mdoss-readonly-row {
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+}
+
 .mdoss-panel-thumb {
   width: 40px;
   height: 40px;

@@ -42,7 +42,7 @@ function normalizeVaultPath(path: string): string {
 export class Resolver {
   constructor(private readonly app: App, private readonly sourcePath: string) {}
 
-  resolve(ref: ImageRef): ResolveResult {
+  resolve(ref: Pick<ImageRef, "kind" | "rawUrl">): ResolveResult {
     const raw = (ref.rawUrl || "").trim();
     if (!raw) return { status: "skip", reason: "empty" };
 
