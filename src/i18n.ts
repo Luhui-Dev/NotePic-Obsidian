@@ -31,6 +31,10 @@ const en = {
     openManager: "NotePic: Open image manager",
   },
   notice: {
+    pasteProgress: "Uploading images",
+    pasteMixed: "NotePic · Paste images separately from other files.",
+    pasteUnsupported: "NotePic · Unsupported image format. No local attachment was created.",
+    pasteFailed: (count: number, reason: string) => `NotePic · ${count} image(s) failed to upload — ${reason}`,
     noImages: "NotePic: no images in this note",
     pipelineError: (m: string) => `NotePic: pipeline error — ${m}`,
     configMissing: (m: string) => `NotePic: ${m}. Open settings to configure.`,
@@ -69,6 +73,8 @@ const en = {
     customDomain_name: "Custom domain / CDN",
     customDomain_desc:
       "Optional. Used to build the public URL instead of the bucket endpoint.",
+    uploadOnPaste_name: "Upload images on paste",
+    uploadOnPaste_desc: "Apply compression settings and upload pasted images directly to OSS. Only remote links are inserted, with no local attachments.",
     compress_name: "Compress images",
     compress_desc:
       "Recompress JPEG / WebP via Canvas and PNG via UPNG.js before uploading.",
@@ -232,6 +238,10 @@ const zh: typeof en = {
     openManager: "NotePic：打开图片管理面板",
   },
   notice: {
+    pasteProgress: "正在上传图片",
+    pasteMixed: "NotePic · 请将图片和其他文件分开粘贴。",
+    pasteUnsupported: "NotePic · 不支持该图片格式，未创建本地附件。",
+    pasteFailed: (count: number, reason: string) => `NotePic · ${count} 张图片上传失败 — ${reason}`,
     noImages: "NotePic：当前笔记里没有图片",
     pipelineError: (m: string) => `NotePic：流程出错 — ${m}`,
     configMissing: (m: string) => `NotePic：${m}。请到设置里填写。`,
@@ -269,6 +279,8 @@ const zh: typeof en = {
     prefix_desc: "Bucket 内的对象前缀，例如 \"markdown\"。留空表示直接放在根目录。",
     customDomain_name: "自定义域名 / CDN",
     customDomain_desc: "可选。设置后用此域名拼接最终 URL，而不是默认的 bucket.endpoint。",
+    uploadOnPaste_name: "粘贴图片时自动上传",
+    uploadOnPaste_desc: "按当前压缩设置将粘贴的图片直接上传到 OSS，文中只插入外链，不创建本地附件。",
     compress_name: "压缩图片",
     compress_desc:
       "上传前重新编码：JPEG / WebP 走 Canvas，PNG 走 UPNG.js（量化 + Deflate）。",

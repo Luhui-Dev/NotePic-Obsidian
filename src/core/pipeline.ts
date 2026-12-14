@@ -81,7 +81,7 @@ const CONTENT_TYPE_EXT: Record<string, string> = {
   "image/x-icon": ".ico",
 };
 
-function extFromContentType(contentType: string): string | null {
+export function extFromContentType(contentType: string): string | null {
   const base = contentType.split(";")[0].trim().toLowerCase();
   return CONTENT_TYPE_EXT[base] ?? null;
 }
@@ -96,6 +96,25 @@ async function fetchRemoteBytes(url: string, signal?: AbortSignal): Promise<{ by
   const ct = resp.headers["Content-Type"] ?? resp.headers["content-type"] ?? "";
   const ext = extFromContentType(ct) || extractExt(new URL(url).pathname) || ".jpg";
   return { bytes: new Uint8Array(ab), ext };
+}
+
+export async function uploadImageBytes(
+  uploader: Pick<Uploader, "upload">,
+  bytes: Uint8Array,
+  ext: string,
+  opts: Pick<PipelineOptions, "compress" | "quality" | "signal">,
+) {
+  const originalSize = bytes.length;
+  if (opts.compress) {
+    try {
+      ({ bytes, ext } = await compressImage(bytes, ext, opts.quality));
+    } catch {
+      // Compression is best-effort. Keep the original bytes and extension.
+    }
+  }
+  if (opts.signal?.aborted) throw new Error(t().reason.cancelled);
+  const newUrl = await uploader.upload(bytes, ext);
+  return { newUrl, originalSize, uploadedSize: bytes.length };
 }
 
 /** Upload a selected subset of scanned items. Returns per-item results. */
@@ -167,31 +186,8 @@ export async function uploadSelected(
       } else {
         throw new Error("unreachable");
       }
-      const originalSize = bytes.length;
-      let outBytes = bytes;
-      let outExt = ext;
-      if (opts.compress) {
-        try {
-          const c = await compressImage(bytes, ext, opts.quality);
-          outBytes = c.bytes;
-          outExt = c.ext;
-        } catch {
-          // compression is best-effort; fall through with original bytes
-        }
-      }
-      if (opts.signal?.aborted) {
-        results.push({ ref: item.ref, status: "failed", reason: "cancelled" });
-        stats.failed++;
-        return;
-      }
-      const newUrl = await uploader.upload(outBytes, outExt);
-      results.push({
-        ref: item.ref,
-        status: "uploaded",
-        newUrl,
-        originalSize,
-        uploadedSize: outBytes.length,
-      });
+      const uploaded = await uploadImageBytes(uploader, bytes, ext, opts);
+      results.push({ ref: item.ref, status: "uploaded", ...uploaded });
       stats.uploaded++;
     } catch (e: unknown) {
       results.push({

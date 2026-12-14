@@ -24,6 +24,7 @@ import {
   scanNote,
   uploadSelected,
 } from "./core/pipeline";
+import { pasteImages, replacePasteMarker } from "./core/paste";
 import { rewriteRef } from "./core/rewriter";
 import { ProgressNotice } from "./ui/ProgressNotice";
 import { FailureModal } from "./ui/FailureModal";
@@ -82,6 +83,28 @@ export default class NotePicOssPlugin extends Plugin {
         void this.activatePanel("assets");
       },
     });
+
+    this.registerEvent(
+      this.app.workspace.on("editor-paste", (event, editor, info) => {
+        const file = info.file;
+        if (!file || !this.settings.uploadOnPaste || !/^(md|mdx|markdown)$/i.test(file.extension)) return;
+        void pasteImages(event, editor, { ...this.settings }, () => this.requireConfigured(),
+          async (marker, text) => {
+            // The user may have switched notes, edited the surrounding text or undone the paste.
+            const view = this.findOpenMarkdownView(file);
+            if (view) {
+              replacePasteMarker(view.editor, marker, text);
+            } else if (info.file === file && editor.getValue().includes(marker)) {
+              replacePasteMarker(editor, marker, text);
+            } else {
+              await this.app.vault.process(file, content =>
+                content.indexOf(marker) === content.lastIndexOf(marker)
+                  ? content.replace(marker, () => text) : content);
+            }
+          },
+        ).catch(error => new Notice(t().notice.pipelineError(String(error)), 8000));
+      }),
+    );
 
     // Editor context menu
     this.registerEvent(

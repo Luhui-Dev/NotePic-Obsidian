@@ -12,6 +12,7 @@ export interface NotePicOssSettings {
   prefix: string;
   customDomain: string;
 
+  uploadOnPaste: boolean;
   compress: boolean;
   quality: number;
   processRemote: boolean;
@@ -27,6 +28,7 @@ export const DEFAULT_SETTINGS: NotePicOssSettings = {
   bucket: "",
   prefix: "",
   customDomain: "",
+  uploadOnPaste: false,
   compress: true,
   quality: 85,
   processRemote: false,
@@ -104,7 +106,7 @@ export class NotePicOssSettingTab extends PluginSettingTab {
       },
     });
 
-    const toggle = (key: "compress" | "processRemote", name: string, desc: string): SettingRow => ({
+    const toggle = (key: "uploadOnPaste" | "compress" | "processRemote", name: string, desc: string): SettingRow => ({
       name,
       desc,
       render: (setting) => {
@@ -157,6 +159,7 @@ export class NotePicOssSettingTab extends PluginSettingTab {
         type: "group",
         heading: S.section_upload,
         items: [
+          toggle("uploadOnPaste", S.uploadOnPaste_name, S.uploadOnPaste_desc),
           toggle("compress", S.compress_name, S.compress_desc),
           slider("quality", S.quality_name, S.quality_desc, 100),
           toggle("processRemote", S.processRemote_name, S.processRemote_desc),

@@ -67,6 +67,7 @@ To use OSS image hosting, open **Settings → NotePic** and fill in the followin
 | Prefix | No | Prefix for object keys, such as `markdown` |
 | Custom domain / CDN | No | Domain used to generate the final image URLs |
 | Compress images | No | Compress images before uploading |
+| Upload images on paste | No | Off by default. Paste screenshots or image files to upload directly to OSS using the compression settings. Only remote links are inserted. Failed uploads create no local attachments. |
 | Quality | No | JPEG and WebP quality from 1 to 100, with a default of 85 |
 | Also upload remote images | No | Off by default, so uploads only include images in your vault |
 | Upload concurrency | No | Number of parallel uploads, with a default of 3 |

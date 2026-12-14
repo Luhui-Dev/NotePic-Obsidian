@@ -67,6 +67,7 @@
 | Prefix                    | 否   | Bucket 内对象前缀，例如 `markdown`                         |
 | Custom domain / CDN       | 否   | 用于生成最终 URL 的自定义域名                              |
 | Compress images           | 否   | 是否在上传前压缩图片                                       |
+| 粘贴图片时自动上传 | 否 | 默认关闭。开启后，粘贴截图或图片文件时按压缩设置直接上传到 OSS，文中仅插入外链。上传失败也不会创建本地附件。 |
 | Quality                   | 否   | JPEG / WebP 质量，范围 1-100，默认 85                      |
 | Also upload remote images | 否   | 默认关闭，只处理 Vault 内本地图片                          |
 | Upload concurrency        | 否   | 并发上传数，默认 3                                         |
