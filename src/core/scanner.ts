@@ -5,9 +5,9 @@
 import {
   HTML_IMG_RE,
   HTML_SKIP_RE,
-  HTML_SRC_RE,
+  htmlImageSource,
   IMAGE_EXTS,
-  MD_CODE_RE,
+  MD_SKIP_RE,
   MD_IMAGE_RE,
   OBSIDIAN_IMAGE_RE,
   OBSIDIAN_SIZE_RE,
@@ -110,8 +110,7 @@ function findHtmlImgs(content: string, skip: SkipSpan[]): ImageRef[] {
   while ((m = r.exec(content)) !== null) {
     if (m[0].length === 0) { r.lastIndex++; continue; }
     if (isInsideSpan(skip, m.index)) continue;
-    const attrs = m[1];
-    const srcMatch = HTML_SRC_RE.exec(attrs);
+    const srcMatch = htmlImageSource(m[0]);
     if (!srcMatch) continue;
     // Region we will replace is the entire <img ...> tag; rewriter substitutes src=.
     out.push({
@@ -119,7 +118,7 @@ function findHtmlImgs(content: string, skip: SkipSpan[]): ImageRef[] {
       from: m.index,
       to: m.index + m[0].length,
       originalText: m[0],
-      rawUrl: srcMatch[1],
+      rawUrl: srcMatch.url,
     });
   }
   return out;
@@ -136,9 +135,7 @@ function findRefDefs(content: string, skip: SkipSpan[]): ImageRef[] {
     const m = REF_DEF_RE.exec(line);
     if (!m) continue;
     const url = m.groups?.url_a || m.groups?.url_b || "";
-    // Only treat as image if URL looks like an image extension. (Mirrors the
-    // CLI behaviour where _maybe_upload would later filter; we do it eagerly
-    // to avoid uploading e.g. PDF refs.)
+    // Filter definitions before resolving or reading their targets, like the CLI.
     if (!IMAGE_EXTS.has(extractExt(url))) continue;
     out.push({
       kind: "ref",
@@ -218,7 +215,7 @@ export interface ScanOptions {
 
 /** Scan a document and return all image references in source order. */
 export function scan(content: string, opts: ScanOptions): ImageRef[] {
-  const skip = buildSkipSpans(content, opts.html ? HTML_SKIP_RE : MD_CODE_RE);
+  const skip = buildSkipSpans(content, opts.html ? HTML_SKIP_RE : MD_SKIP_RE);
 
   const refs: ImageRef[] = [];
   if (opts.html) {

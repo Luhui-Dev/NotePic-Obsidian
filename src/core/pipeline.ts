@@ -10,7 +10,7 @@ import { Resolver, ResolveResult } from "./resolver";
 import { Uploader } from "./uploader";
 import { compressImage } from "./compressor";
 import { rewriteRef } from "./rewriter";
-import { extractExt } from "./regex";
+import { extractExt, IMAGE_EXTS } from "./regex";
 import { pLimit } from "../util/concurrency";
 import { t } from "../i18n";
 
@@ -53,7 +53,9 @@ export function scanNote(
 ): ScannedItem[] {
   const refs = scan(content, { obsidian: opts.obsidian, html: isHtml(file) });
   const resolver = new Resolver(app, file.path);
-  return refs.map((ref) => ({ ref, resolved: resolver.resolve(ref) }));
+  return refs.map((ref) => ({ ref, resolved: resolver.resolve(ref) }))
+    .filter(({ resolved }) => resolved.status !== "local"
+      || IMAGE_EXTS.has("." + resolved.file.extension.toLowerCase()));
 }
 
 function isHtml(file: TFile): boolean {

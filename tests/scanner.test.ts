@@ -95,3 +95,21 @@ describe("scanner", () => {
     expect(refs[0].rawUrl).toBe("草稿/封面图 v2.png");
   });
 });
+
+describe("HTML in notes", () => {
+  it("ignores protected HTML regions alongside Markdown code", () => {
+    const body = '![x](a.png) <img src="b.png"> ![[c.png]]\n[x]: a.png\n';
+    const regions = ["<!--" + body + "-->",
+      ...["script", "STYLE", "pre", "code"].map(tag => "<" + tag + ">" + body + "</" + tag + ">")];
+    const note = ["`![](a.png)`", ...regions, "![](visible.png)"].join("\n");
+    expect(scan(note, opt).map(ref => ref.rawUrl)).toEqual(["visible.png"]);
+  });
+
+  it("ignores lookalike attributes and quoted text", () => {
+    const text = `<IMG data-src="b.png" title='A > B src="bogus.png"' SRC = 'a.png' />
+<img data-src="b.png"><img data-src="b.png" src={foo}><img-card src="b.png">`;
+    for (const html of [true, false]) {
+      expect(scan(text, { ...opt, html }).map(ref => ref.rawUrl)).toEqual(["a.png"]);
+    }
+  });
+});

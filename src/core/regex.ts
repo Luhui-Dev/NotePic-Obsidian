@@ -6,9 +6,17 @@ export const MD_IMAGE_RE =
   /!\[(?<alt>[^\]]*)\]\(\s*(?:<(?<url_a>[^>]+)>|(?<url_b>[^\s)]+))(?:\s+(?<quote>["'])(?<title>.*?)\k<quote>)?\s*\)/g;
 
 // <img ...>   — matches both HTML (<img src="x">) and JSX (<img src="x" />)
-export const HTML_IMG_RE = /<img\b([^>]*)>/gi;
-// Only quoted string values; JSX expressions like src={foo} are left alone.
-export const HTML_SRC_RE = /src\s*=\s*["']([^"']+)["']/i;
+export const HTML_IMG_RE = /<img(?=\s)(?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
+
+// Ignore quoted text in other attributes, data-src and JSX expressions.
+export function htmlImageSource(tag: string): { url: string; start: number } | undefined {
+  const attr = /"[^"]*"|'[^']*'|\ssrc\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
+  let match: RegExpExecArray | null;
+  while ((match = attr.exec(tag)) !== null) {
+    const url = match[1] ?? match[2];
+    if (url) return { url, start: attr.lastIndex - 1 - url.length };
+  }
+}
 
 // [label]: url   or   [label]: <url>   ...optional "title"
 // Note: this one is matched per-line, not via .matchAll on the whole doc.
@@ -37,6 +45,8 @@ export const MD_CODE_RE = /```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]+`/g;
 // Regions in HTML where we must not rewrite anything.
 export const HTML_SKIP_RE =
   /<script\b[^>]*>[\s\S]*?<\/script\s*>|<style\b[^>]*>[\s\S]*?<\/style\s*>|<pre\b[^>]*>[\s\S]*?<\/pre\s*>|<code\b[^>]*>[\s\S]*?<\/code\s*>|<!--[\s\S]*?-->/gi;
+
+export const MD_SKIP_RE = new RegExp(MD_CODE_RE.source + "|" + HTML_SKIP_RE.source, "gi");
 
 export function extractExt(pathOrUrl: string): string {
   const clean = pathOrUrl.split("#", 1)[0].split("?", 1)[0];

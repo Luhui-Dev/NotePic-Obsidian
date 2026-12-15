@@ -93,3 +93,9 @@ describe("rewriter", () => {
     );
   });
 });
+
+it("only replaces the quoted src value, preserving all other attributes", () => {
+  const originalText = `<IMG data-src="b.png" title='x src="other.png"' SRC = 'a.png' />`;
+  const ref = mdRef({ kind: "html", originalText, rawUrl: "a.png" });
+  expect(rewriteRef(ref, NEW)).toBe(originalText.replace("a.png", NEW));
+});

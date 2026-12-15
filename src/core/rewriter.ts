@@ -2,7 +2,7 @@
 // originalText. Pure function — no IO, no Obsidian API.
 
 import type { ImageRef } from "./scanner";
-import { HTML_SRC_RE } from "./regex";
+import { htmlImageSource } from "./regex";
 
 function escapeMarkdownAlt(text: string): string {
   // Entities keep a literal label without introducing brackets or Markdown
@@ -22,9 +22,9 @@ export function rewriteRef(ref: ImageRef, newUrl: string): string {
     }
     case "html": {
       const orig = ref.originalText;
-      // Replace just the first src="..."/src='...' value; leave other attrs alone.
-      const replaced = orig.replace(HTML_SRC_RE, (_match, _g1) => `src="${newUrl}"`);
-      return replaced;
+      const src = htmlImageSource(orig);
+      if (!src) return orig;
+      return orig.slice(0, src.start) + newUrl + orig.slice(src.start + src.url.length);
     }
     case "ref": {
       // Reconstruct: <indent>[label]: <url><rest>
