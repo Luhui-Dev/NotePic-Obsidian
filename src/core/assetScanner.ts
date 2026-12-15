@@ -1,7 +1,7 @@
 import { App, TFile } from "obsidian";
 import { scan } from "./scanner";
 import { Resolver } from "./resolver";
-import { structuredLinks, type AssetLink } from "./structuredAssets";
+import { structuredLinks } from "./structuredAssets";
 import { IMAGE_EXTS, extractExt } from "./regex";
 
 export type ImageAssetStatus = "referenced" | "unreferenced";
@@ -35,11 +35,11 @@ export function isStructuredFile(file: TFile): boolean {
 
 export function scanFileImages(app: App, file: TFile, content: string) {
   const ext = file.extension.toLowerCase();
-  const links: AssetLink[] = isStructuredFile(file)
+  const { links, incomplete } = isStructuredFile(file)
     ? structuredLinks(ext, content)
-    : scan(content, { obsidian: true, html: ext === "html" || ext === "htm" });
+    : { links: scan(content, { obsidian: true, html: ext === "html" || ext === "htm" }), incomplete: false };
   const resolver = new Resolver(app, file.path);
-  return links.map(ref => {
+  const items = links.map(ref => {
     const { kind, rawUrl } = ref;
     const vaultPath = kind === "canvas-file" || kind === "canvas-background" || kind === "base";
     // Prefer exact vault-root paths over same-named siblings.
@@ -52,6 +52,7 @@ export function scanFileImages(app: App, file: TFile, content: string) {
     if (resolved.status === "local") return isImageFile(resolved.file);
     return resolved.status !== "skip" && IMAGE_EXTS.has(extractExt(ref.rawUrl));
   });
+  return { items, incomplete };
 }
 
 export function isScannableNote(file: TFile): boolean {
@@ -112,15 +113,16 @@ async function collectImageReferences(
   for (const note of files.filter(isScannableNote)) {
     if (isCurrent && !isCurrent()) break;
     const content = await app.vault.cachedRead(note);
-    let items;
+    let result;
     try {
-      items = scanFileImages(app, note, content);
+      result = scanFileImages(app, note, content);
     } catch (error) {
       if (!isStructuredFile(note)) throw error;
       onSkipped?.(note.path);
       continue;
     }
-    for (const { ref: { kind, rawUrl }, resolved } of items) {
+    if (result.incomplete) onSkipped?.(note.path);
+    for (const { ref: { kind, rawUrl }, resolved } of result.items) {
       if (resolved.status !== "local") continue;
       const target = resolved.file.path;
       if (!imagePaths.has(target)) continue;

@@ -5,19 +5,10 @@ import { extFromContentType, uploadImageBytes, type PipelineOptions } from "./pi
 import { extractExt, IMAGE_EXTS } from "./regex";
 import type { Uploader } from "./uploader";
 
-type PasteOptions = Pick<PipelineOptions, "compress" | "quality" | "concurrency"> & {
-  uploadOnPaste: boolean;
-};
+type ImagePaste = { file: File; ext: string }[] | "mixed" | "unsupported";
 
-export async function pasteImages(
-  event: ClipboardEvent,
-  editor: Editor,
-  options: PasteOptions,
-  getUploader: () => Pick<Uploader, "upload"> | null,
-  replaceMarker: (marker: string, text: string) => Promise<void>,
-): Promise<void> {
-  if (!options.uploadOnPaste || event.defaultPrevented || !event.clipboardData) return;
-  const data = event.clipboardData;
+/** Return undefined only when the editor should handle the paste natively. */
+export function readImagePaste(data: DataTransfer): ImagePaste | undefined {
   const files = data.files.length ? Array.from(data.files) : Array.from(data.items)
     .filter(item => item.kind === "file")
     .map(item => item.getAsFile())
@@ -34,15 +25,21 @@ export async function pasteImages(
   ).length;
   if (!imageCount) return;
 
-  // Cancel native attachment creation before the first asynchronous operation.
-  event.preventDefault();
+  if (imageCount !== files.length) return "mixed";
+  if (images.some(({ ext }) => !IMAGE_EXTS.has(ext))) return "unsupported";
+  return images;
+}
+
+export async function pasteImages(
+  images: ImagePaste,
+  editor: Editor,
+  options: Pick<PipelineOptions, "compress" | "quality" | "concurrency">,
+  getUploader: () => Pick<Uploader, "upload"> | null,
+  replaceMarker: (marker: string, text: string) => Promise<void>,
+): Promise<void> {
   const N = t().notice;
-  if (imageCount !== files.length) {
-    new Notice(N.pasteMixed);
-    return;
-  }
-  if (images.some(({ ext }) => !IMAGE_EXTS.has(ext))) {
-    new Notice(N.pasteUnsupported);
+  if (typeof images === "string") {
+    new Notice(images === "mixed" ? N.pasteMixed : N.pasteUnsupported);
     return;
   }
   const uploader = getUploader();

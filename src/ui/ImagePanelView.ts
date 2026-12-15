@@ -299,7 +299,8 @@ export class ImagePanelView extends ItemView {
     const details = body.createDiv({ cls: "mdoss-sub mdoss-asset-details" });
     details.createSpan({ text: T.imageSize(fmtSize(file.stat.size)) });
     const dimensions = details.createSpan({ text: T.imageDimensions("…") });
-    const image = parent.ownerDocument.createElement("img");
+    // Measure off-DOM in the panel's own window, including pop-outs.
+    const image = parent.win.createEl("img");
     image.onload = () => dimensions.setText(T.imageDimensions(
       image.naturalWidth && image.naturalHeight ? `${image.naturalWidth} × ${image.naturalHeight} px` : T.dimensionsUnavailable,
     ));
@@ -329,13 +330,15 @@ export class ImagePanelView extends ItemView {
       this.renderEmpty(parent, T.assets.scanIncomplete(file.path));
       return;
     }
-    parent.createDiv({ cls: "mdoss-panel-title", text: T.titleWithFile(file.basename, this.fileImages.length) });
-    if (!this.fileImages.length) {
-      this.renderEmpty(parent, T.emptyStatic);
+    const { items, incomplete } = this.fileImages;
+    parent.createDiv({ cls: "mdoss-panel-title", text: T.titleWithFile(file.basename, items.length) });
+    if (incomplete) parent.createDiv({ cls: "mod-warning", text: T.assets.scanIncomplete(file.path) });
+    if (!items.length) {
+      if (!incomplete) this.renderEmpty(parent, T.emptyStatic);
       return;
     }
     const list = parent.createDiv({ cls: "mdoss-list mdoss-panel-list" });
-    for (const item of this.fileImages) {
+    for (const item of items) {
       const { ref, resolved } = item;
       const row = list.createDiv({ cls: "mdoss-row mdoss-panel-row mdoss-readonly-row" });
       const local = resolved.status === "local" ? resolved.file : null;

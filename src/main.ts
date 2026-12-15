@@ -24,7 +24,7 @@ import {
   scanNote,
   uploadSelected,
 } from "./core/pipeline";
-import { pasteImages, replacePasteMarker } from "./core/paste";
+import { pasteImages, readImagePaste, replacePasteMarker } from "./core/paste";
 import { rewriteRef } from "./core/rewriter";
 import { ProgressNotice } from "./ui/ProgressNotice";
 import { FailureModal } from "./ui/FailureModal";
@@ -95,9 +95,13 @@ export default class NotePicOssPlugin extends Plugin {
 
     this.registerEvent(
       this.app.workspace.on("editor-paste", (event, editor, info) => {
+        if (event.defaultPrevented || !event.clipboardData || !this.settings.uploadOnPaste) return;
         const file = info.file;
-        if (!file || !this.settings.uploadOnPaste || !/^(md|mdx|markdown)$/i.test(file.extension)) return;
-        void pasteImages(event, editor, { ...this.settings }, () => this.requireConfigured(),
+        if (!file || !/^(md|mdx|markdown)$/i.test(file.extension)) return;
+        const images = readImagePaste(event.clipboardData);
+        if (!images) return;
+        event.preventDefault();
+        return pasteImages(images, editor, { ...this.settings }, () => this.requireConfigured(),
           async (marker, text) => {
             // The user may have switched notes, edited the surrounding text or undone the paste.
             const view = this.findOpenMarkdownView(file);

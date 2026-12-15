@@ -251,15 +251,17 @@ export class NotePicOssSettingTab extends PluginSettingTab {
           },
           {
             name: S.storageBackend,
-            render: (setting) => setting.addDropdown((input) => input
-              .addOption("s3", S.s3Storage)
-              .addOption("aliyun", S.aliyunStorage)
-              .setValue(this.plugin.settings.storageBackend)
-              .onChange(async (value) => {
-                const saved = save("storageBackend", value as NotePicOssSettings["storageBackend"]);
-                this.display();
-                await saved;
-              })),
+            render: (setting) => {
+              setting.addDropdown((input) => input
+                .addOption("s3", S.s3Storage)
+                .addOption("aliyun", S.aliyunStorage)
+                .setValue(this.plugin.settings.storageBackend)
+                .onChange(async (value) => {
+                  const saved = save("storageBackend", value as NotePicOssSettings["storageBackend"]);
+                  this.display();
+                  await saved;
+                }));
+            },
           },
           ...(s3 ? [
             {

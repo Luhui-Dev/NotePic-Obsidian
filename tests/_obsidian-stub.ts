@@ -50,3 +50,4 @@ export class ItemView {
   registerEvent() {}
 }
 export function setIcon() {}
+export function addIcon() {}

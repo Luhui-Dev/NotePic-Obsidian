@@ -1,10 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Editor } from "obsidian";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { App, type Editor, type PluginManifest } from "obsidian";
 import { DEFAULT_SETTINGS } from "../src/settings";
-import { pasteImages, replacePasteMarker } from "../src/core/paste";
+import NotePicOssPlugin from "../src/main";
 import { compressImage } from "../src/core/compressor";
 
 vi.mock("../src/core/compressor", () => ({ compressImage: vi.fn() }));
+vi.mock("../src/ui/ImageAlignment", () => ({ imageAlignmentEditor: () => [], renderImageAlignment: vi.fn() }));
+
+// Exercise the actual workspace listener, including synchronous cancellation.
+const app = new App();
+const plugin = new NotePicOssPlugin(app, {} as PluginManifest);
+let paste: (event: ClipboardEvent, editor: Editor, info: { file: { extension: string } }) => void | Promise<void>;
+beforeAll(async () => {
+  Object.assign(app.workspace, {
+    getLeavesOfType: () => [],
+    on(name: string, listener: typeof paste) {
+      if (name === "editor-paste") paste = listener;
+    },
+  });
+  Object.assign(plugin, {
+    app, loadData: async () => null, registerEvent() {}, addSettingTab() {}, registerEditorExtension() {},
+    registerMarkdownPostProcessor() {}, registerView() {}, addCommand() {},
+    addRibbonIcon: () => ({ setAttribute() {} }),
+  });
+  await plugin.onload();
+});
 
 const image = () => new File(["abc"], "image.png", { type: "image/png" });
 
@@ -21,14 +41,16 @@ function setup(files = [image()]) {
   } as unknown as Editor;
   const event = {
     preventDefault: vi.fn(),
-    clipboardData: { files, items: [] },
+    clipboardData: { files, items: [] as { kind: string; getAsFile: () => File }[] },
     defaultPrevented: false,
   };
   const upload = vi.fn(async (_bytes: Uint8Array, ext: string) => "https://cdn/a" + ext);
   const options = { ...DEFAULT_SETTINGS, uploadOnPaste: true, quality: 71 };
   const getUploader = vi.fn((): { upload: typeof upload } | null => ({ upload }));
-  const run = () => pasteImages(event as unknown as ClipboardEvent, editor, options, getUploader,
-    async (marker, text) => replacePasteMarker(editor, marker, text));
+  const run = (extension = "md") => {
+    Object.assign(plugin, { settings: options, requireConfigured: getUploader });
+    return paste(event as unknown as ClipboardEvent, editor, { file: { extension } });
+  };
   return { doc, event, upload, options, getUploader, run };
 }
 
@@ -46,6 +68,18 @@ describe("pasteImages", () => {
       expect(test.event.preventDefault).not.toHaveBeenCalled();
       expect(test.getUploader).not.toHaveBeenCalled();
     }
+  });
+
+  it("leaves unsupported editors alone and accepts clipboard items without a file list", async () => {
+    const { event, run, options, upload } = setup([]);
+    event.clipboardData.items.push({ kind: "file", getAsFile: image });
+    options.compress = false;
+    await run("canvas");
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(upload).not.toHaveBeenCalled();
+    await run("md");
+    expect(event.preventDefault).toHaveBeenCalledOnce();
+    expect(upload).toHaveBeenCalledOnce();
   });
 
   it("prevents native paste synchronously and uses compressed bytes at the original location", async () => {

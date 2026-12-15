@@ -128,6 +128,30 @@ describe("scanVaultImageAssets", () => {
     expect(assets[1].references.map(r => r.sourcePath)).toEqual(["gallery.base"]);
   });
 
+  it("flags malformed Canvas roots without flagging an empty board", async () => {
+    const sources = {
+      "array.canvas": "[]", "number.canvas": "42", "bool.canvas": "true", "null.canvas": "null",
+      "invalid.canvas": '{"nodes":true}', "empty.canvas": '{"nodes":[]}', "blank.canvas": "{}",
+    };
+    const skipped: string[] = [];
+    await scanVaultImageAssets(appWith(Object.keys(sources).map(path => file(path)), sources), path => skipped.push(path));
+    expect(skipped).toEqual(["array.canvas", "number.canvas", "bool.canvas", "null.canvas", "invalid.canvas"]);
+  });
+
+  it("reports a damaged Canvas once and keeps references on both sides of invalid cards", async () => {
+    const files = ["map.canvas", "ok.canvas", "a.png", "b.jpg"].map(path => file(path));
+    const skipped: string[] = [];
+    const assets = await scanVaultImageAssets(appWith(files, {
+      "map.canvas": JSON.stringify({ nodes: [
+        { type: "file", file: "a.png" }, null, [], {}, { type: "file", file: 42 },
+        { type: "group", background: false }, { type: "text", text: {} }, { type: "text", text: "![[b.jpg]]" },
+      ] }),
+      "ok.canvas": JSON.stringify({ nodes: [{ type: "group" }, { type: "link", url: "https://example.org" }] }),
+    }), path => skipped.push(path));
+    expect(skipped).toEqual(["map.canvas"]);
+    expect(assets.map(asset => asset.status)).toEqual(["referenced", "referenced"]);
+  });
+
   it("reports malformed sources and keeps scanning valid files", async () => {
     const files = ["bad.canvas", "bad.base", "empty.canvas", "ok.md", "a.png"].map(p => file(p));
     const skipped: string[] = [];

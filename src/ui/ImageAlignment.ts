@@ -72,11 +72,22 @@ function applyAlignment(element: HTMLElement, alignment?: ImageAlignment): void 
   else element.removeAttribute(ALIGNMENT_ATTRIBUTE);
 }
 
+interface ImageControls {
+  toolbar: HTMLElement;
+  root: HTMLDivElement;
+}
+
+function removeControls(controls?: ImageControls): void {
+  if (!controls) return;
+  controls.toolbar.classList.remove("notepic-tools", "notepic-size-open", "notepic-image-toolbar-start");
+  controls.root.remove();
+}
+
 class ImageToolbar {
   private observer: MutationObserver;
   private queued = false;
   private destroyed = false;
-  private images = new Map<HTMLElement, HTMLDivElement | undefined>();
+  private images = new Map<HTMLElement, ImageControls | undefined>();
 
   private sizeOpenAt?: number;
   private sizeModal?: ImageWidthModal;
@@ -165,7 +176,7 @@ class ImageToolbar {
     this.sizeModal?.close();
     for (const [image, controls] of this.images) {
       applyAlignment(image);
-      controls?.remove();
+      removeControls(controls);
     }
     this.images.clear();
   }
@@ -214,22 +225,23 @@ class ImageToolbar {
         active.add(element);
         applyAlignment(element, alignment);
         let controls = this.images.get(element);
-        if (controls?.parentElement !== toolbar) {
-          controls?.remove();
-          controls = toolbar ? this.addControls(toolbar, element) : undefined;
+        if (controls?.toolbar !== toolbar || (controls && controls.root.parentElement !== toolbar)) {
+          removeControls(controls);
+          controls = toolbar ? { toolbar, root: this.addControls(toolbar, element) } : undefined;
         }
         if (controls) {
+          const { root, toolbar } = controls;
           const imageBox = image.getBoundingClientRect();
           const viewport = this.view.scrollDOM.getBoundingClientRect();
-          controls.classList.toggle("notepic-image-toolbar-start",
+          toolbar.classList.toggle("notepic-image-toolbar-start",
             imageBox.right - viewport.left < RESIZE_TOOLBAR_WIDTH
             && viewport.right - imageBox.left > imageBox.right - viewport.left);
-          const alignmentTrigger = controls.querySelector<HTMLButtonElement>(".notepic-image-layout-trigger");
+          const alignmentTrigger = root.querySelector<HTMLButtonElement>(".notepic-image-layout-trigger");
           if (alignmentTrigger) alignmentTrigger.hidden = !source.standalone;
-          this.syncSizeControls(controls, source.ref ? source.line.from + source.ref.from : undefined);
-        }
-        for (const button of controls?.querySelectorAll<HTMLButtonElement>("[data-alignment]") ?? []) {
-          button.setAttribute("aria-pressed", String(button.dataset.alignment === alignment));
+          this.syncSizeControls(root, source.ref ? source.line.from + source.ref.from : undefined);
+          for (const button of root.querySelectorAll<HTMLButtonElement>("[data-alignment]")) {
+            button.setAttribute("aria-pressed", String(button.dataset.alignment === alignment));
+          }
         }
         this.images.set(element, controls);
       }
@@ -237,7 +249,7 @@ class ImageToolbar {
     for (const [element, controls] of this.images) {
       if (active.has(element)) continue;
       applyAlignment(element);
-      controls?.remove();
+      removeControls(controls);
       this.images.delete(element);
     }
   }
@@ -254,6 +266,7 @@ class ImageToolbar {
     if (!trigger || !actions) return;
     trigger.hidden = position === undefined;
     const open = position !== undefined && this.sizeOpenAt === position;
+    root.parentElement?.classList.toggle("notepic-size-open", open);
     trigger.setAttribute("aria-expanded", String(open));
     actions.hidden = !open;
   }
@@ -301,23 +314,19 @@ class ImageToolbar {
 
   private addSizeControls(root: HTMLElement, element: HTMLElement, closeLayout: () => void): void {
     const texts = t().imageSize;
-    const doc = root.ownerDocument;
-    const makeButton = (label: string, icon: string) => {
-      const button = doc.createElement("button");
-      button.type = "button";
-      button.className = "clickable-icon";
+    const makeButton = (parent: HTMLElement, label: string, icon: string) => {
+      const button = parent.createEl("button", { type: "button", cls: "clickable-icon" });
       button.setAttribute("aria-label", label);
       setIcon(button, icon);
       setTooltip(button, label);
       return button;
     };
-    const trigger = makeButton(texts.resize, "scaling");
+    const trigger = makeButton(root, texts.resize, "scaling");
     trigger.classList.add("notepic-image-size-trigger");
     trigger.hidden = true;
     trigger.setAttribute("aria-expanded", "false");
 
-    const actions = doc.createElement("div");
-    actions.className = "notepic-image-size-choices";
+    const actions = root.createDiv({ cls: "notepic-image-size-choices" });
     actions.hidden = true;
     actions.setAttribute("role", "group");
     actions.setAttribute("aria-label", texts.resize);
@@ -333,37 +342,31 @@ class ImageToolbar {
       }
     });
     for (const { action, icon, factor } of SIZE_STEPS) {
-      const button = makeButton(texts[action], icon);
+      const button = makeButton(actions, texts[action], icon);
       button.addEventListener("click", () => {
         const source = this.resizeSource(element);
         if (source) this.writeSize(source, source.size.width * factor);
       });
-      actions.append(button);
     }
-    const custom = makeButton(texts.custom, "ruler");
+    const custom = makeButton(actions, texts.custom, "ruler");
     custom.addEventListener("click", () => {
       const source = this.resizeSource(element);
       if (!source) return;
       this.openCustomWidth(source);
     });
-    actions.append(custom);
-    root.append(trigger, actions);
   }
 
   private addControls(toolbar: HTMLElement, element: HTMLElement): HTMLDivElement {
     const texts = t().imageAlignment;
     const doc = toolbar.ownerDocument;
-    const root = doc.createElement("div");
-    root.className = "notepic-image-layout";
-    const trigger = doc.createElement("button");
-    trigger.type = "button";
-    trigger.className = "clickable-icon notepic-image-layout-trigger";
+    toolbar.classList.add("notepic-tools");
+    const root = toolbar.createDiv({ cls: "notepic-image-layout" });
+    const trigger = root.createEl("button", { type: "button", cls: "clickable-icon notepic-image-layout-trigger" });
     trigger.setAttribute("aria-label", texts.layout);
     trigger.setAttribute("aria-expanded", "false");
     setIcon(trigger, "panels-top-left");
     setTooltip(trigger, texts.layout);
-    const choices = doc.createElement("div");
-    choices.className = "notepic-image-layout-choices";
+    const choices = root.createDiv({ cls: "notepic-image-layout-choices" });
     choices.hidden = true;
     choices.setAttribute("role", "group");
     choices.setAttribute("aria-label", texts.layout);
@@ -402,9 +405,7 @@ class ImageToolbar {
     });
 
     for (const alignment of ALIGNMENTS) {
-      const button = doc.createElement("button");
-      button.type = "button";
-      button.className = "clickable-icon";
+      const button = choices.createEl("button", { type: "button", cls: "clickable-icon" });
       button.dataset.alignment = alignment;
       button.setAttribute("aria-label", texts[alignment]);
       setIcon(button, ALIGNMENT_ICONS[alignment]);
@@ -415,12 +416,9 @@ class ImageToolbar {
         setOpen(false);
         this.writeAlignment(source, alignment);
       });
-      choices.append(button);
     }
 
-    root.append(trigger, choices);
     this.addSizeControls(root, element, () => setOpen(false));
-    toolbar.append(root);
     return root;
   }
 }

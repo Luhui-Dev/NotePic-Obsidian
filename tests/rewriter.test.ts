@@ -77,6 +77,11 @@ describe("rewriter", () => {
     );
   });
 
+  it("escapes both brackets and backslashes in wikilink labels", () => {
+    const ref = mdRef({ kind: "wikilink", wikiAlt: "[a]\\b" });
+    expect(rewriteRef(ref, NEW)).toBe(`![&#91;a&#93;&#92;b](${NEW})`);
+  });
+
   it("preserves literal characters in wikilink alt text", () => {
     const r: ImageRef = {
       kind: "wikilink", from: 0, to: 0,

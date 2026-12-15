@@ -14,20 +14,35 @@ function textLinks(text: string): AssetLink[] {
   return scan(text.replace(/(?<!!)\[\[/g, "![["), { obsidian: true, html: false });
 }
 
-function canvasLinks(content: string): AssetLink[] {
-  const { nodes = [] } = JSON.parse(content);
-  if (!Array.isArray(nodes)) throw new Error("Invalid Canvas nodes");
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function canvasLinks(content: string) {
+  const canvas: unknown = JSON.parse(content);
+  if (!isRecord(canvas)) throw new Error("Invalid Canvas document");
+  if (canvas.nodes !== undefined && !Array.isArray(canvas.nodes)) throw new Error("Invalid Canvas nodes");
+  const nodes: unknown[] = canvas.nodes ?? [];
   const links: AssetLink[] = [];
+  // A malformed card must not discard references from the rest of the board.
+  let incomplete = false;
   for (const node of nodes) {
-    if (node?.type === "file" && typeof node.file === "string") {
-      links.push({ kind: "canvas-file", rawUrl: node.file });
-    } else if (node?.type === "group" && typeof node.background === "string") {
-      links.push({ kind: "canvas-background", rawUrl: node.background });
-    } else if (node?.type === "text" && typeof node.text === "string") {
-      links.push(...textLinks(node.text));
+    if (!isRecord(node) || typeof node.type !== "string") {
+      incomplete = true;
+      continue;
+    }
+    if (node.type === "file") {
+      if (typeof node.file === "string" && node.file.trim()) links.push({ kind: "canvas-file", rawUrl: node.file });
+      else incomplete = true;
+    } else if (node.type === "group" && node.background !== undefined) {
+      if (typeof node.background === "string") links.push({ kind: "canvas-background", rawUrl: node.background });
+      else incomplete = true;
+    } else if (node.type === "text") {
+      if (typeof node.text === "string") links.push(...textLinks(node.text));
+      else incomplete = true;
     }
   }
-  return links;
+  return { links, incomplete };
 }
 
 function baseLinks(content: string): AssetLink[] {
@@ -66,7 +81,7 @@ function baseLinks(content: string): AssetLink[] {
   return links;
 }
 
-export function structuredLinks(extension: string, content: string): AssetLink[] {
-  if (!content.trim()) return [];
-  return extension === "canvas" ? canvasLinks(content) : baseLinks(content);
+export function structuredLinks(extension: string, content: string) {
+  if (!content.trim()) return { links: [], incomplete: false };
+  return extension === "canvas" ? canvasLinks(content) : { links: baseLinks(content), incomplete: false };
 }

@@ -7,7 +7,7 @@ import { HTML_SRC_RE } from "./regex";
 function escapeMarkdownAlt(text: string): string {
   // Entities keep a literal label without introducing brackets or Markdown
   // markup that could change how a subsequent scan recognizes the image.
-  return text.replace(/[&<>\[\]\\`*_~]/g, (char) => `&#${char.charCodeAt(0)};`);
+  return text.replace(/[&<>[\]\\`*_~]/g, (char) => `&#${char.charCodeAt(0)};`);
 }
 
 export function rewriteRef(ref: ImageRef, newUrl: string): string {

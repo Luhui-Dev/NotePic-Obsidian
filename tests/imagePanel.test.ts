@@ -19,6 +19,7 @@ it("follows Canvas, Bases and local images without changing the selected panel t
   const events = new Map<string, (file: TFile) => void>();
   const on = (event: string, handler: (file: TFile) => void) => events.set(event, handler);
   let yaml = 'formulas: { cover: image("cover.png") }';
+  let damaged = false;
   Object.assign(app.workspace, { on, getLeavesOfType: () => [], getActiveFile: () => canvas, getLeaf });
   Object.assign(app.metadataCache, { on });
   Object.assign(app.vault, {
@@ -27,6 +28,7 @@ it("follows Canvas, Bases and local images without changing the selected panel t
     cachedRead: async (f: TFile) => f === base ? yaml : JSON.stringify({ nodes: [
       { type: "file", file: "cover.png" }, { type: "file", file: "note.md" },
       { type: "group", background: "gone.jpg" },
+      ...(damaged ? [{ type: "text", text: null }] : []),
     ] }),
     getAbstractFileByPath: (path: string) => [canvas, base, image].find(f => f.path === path) ?? null,
   });
@@ -45,7 +47,7 @@ it("follows Canvas, Bases and local images without changing the selected panel t
       setText(value: string) { rows[index] = value; },
       addClass() {}, createDiv: element, createSpan: element,
       createEl: (tag: string, opts: { text?: string; cls?: string }) => element(opts),
-      ownerDocument: { createElement: () => ({
+      win: { createEl: () => ({
         naturalWidth: 480, naturalHeight: 240, onload: () => {},
         set src(_value: string) { this.onload(); },
       }) },
@@ -69,6 +71,11 @@ it("follows Canvas, Bases and local images without changing the selected panel t
   elements.get("mdoss-thumb mdoss-panel-thumb mdoss-openable-thumb")!.onclick!({ ctrlKey: true });
   expect(getLeaf).toHaveBeenLastCalledWith("tab");
   expect(openFile).toHaveBeenLastCalledWith(image);
+  damaged = true;
+  await view.refresh();
+  expect(rows).toContain("cover.png");
+  expect(rows).toContain("Some references may be missing. Check these files before deleting images: board.canvas");
+  damaged = false;
   events.get("file-open")!(base);
   await vi.waitFor(() => expect(rows).toContain("gallery · 1 images"));
   expect(rows).toContain("cover.png");

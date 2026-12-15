@@ -640,21 +640,21 @@
 
 .markdown-preview-view [data-notepic-align="left"],
 .markdown-source-view .cm-content .cm-line > [data-notepic-align="left"] {
-  margin-inline: 0 auto !important;
+  margin-inline: 0 auto;
 }
 
 .markdown-preview-view [data-notepic-align="center"],
 .markdown-source-view .cm-content .cm-line > [data-notepic-align="center"] {
-  margin-inline: auto !important;
+  margin-inline: auto;
 }
 
 .markdown-preview-view [data-notepic-align="right"],
 .markdown-source-view .cm-content .cm-line > [data-notepic-align="right"] {
-  margin-inline: auto 0 !important;
+  margin-inline: auto 0;
 }
 
 /* The native background must cover the controls even on a narrow image. */
-.image-embed .embed-actions:has(> .notepic-image-layout) {
+.image-embed > .embed-actions.notepic-tools {
   width: max-content;
   max-width: none;
 }
@@ -684,7 +684,7 @@
 }
 
 /* Keep the native strip reachable while successive size steps redraw the embed. */
-.embed-actions:has(.notepic-image-size-trigger[aria-expanded="true"]) {
+.cm-content .image-embed > .embed-actions.notepic-size-open {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -695,7 +695,7 @@
 }
 
 /* Give the native strip room to expand when the image starts near the left edge. */
-.embed-actions:has(> .notepic-image-toolbar-start) {
+.cm-content .image-embed > .embed-actions.notepic-image-toolbar-start {
   left: 0;
   right: auto;
 }
