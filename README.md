@@ -1,121 +1,148 @@
-<img src="assets/brand/readme-light-480x160.png" alt="NotePic" width="360">
+<p align="center">
+  <img src="assets/brand/icon-brand-128.png" width="84" height="84" alt="NotePic">
+</p>
+<h1 align="center">NotePic for Obsidian</h1>
+<p align="center">
+  Resize images as you write, save linked images, and find unused attachments across your vault.<br>
+  Upload selected images to any S3-compatible storage service and update the links in your note.
+</p>
+<p align="center">
+  <a href="https://community.obsidian.md/plugins/notepic-oss"><img src="https://img.shields.io/badge/Obsidian_Desktop-1.8.7%2B-7C3AED?logo=obsidian&amp;logoColor=white" alt="Obsidian Desktop 1.8.7+"></a>
+  <a href="#storage"><img src="https://img.shields.io/badge/S3-SigV4-852435" alt="S3 Signature Version 4"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-26734D" alt="MIT license"></a>
+</p>
+<p align="center">
+  <strong>English</strong> · <a href="README.zh-CN.md" lang="zh-CN">简体中文</a>
+</p>
+<p align="center">
+  <a href="https://community.obsidian.md/plugins/notepic-oss"><strong>Install in Obsidian</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#upload-images">Upload</a> ·
+  <a href="#clean-up-unused-images">Cleanup</a> ·
+  <a href="#storage">Storage</a> ·
+  <a href="https://github.com/Luhui-Dev/NotePic-Obsidian/releases">Releases</a>
+</p>
 
-# NotePic for Obsidian
+<p align="center">
+  <a href="assets/screenshots/current-note-upload-en.png"><img src="assets/screenshots/current-note-upload-en.png" alt="Current note with six selected images and the Upload button highlighted" width="301" height="320"></a>
+  &nbsp;&nbsp;
+  <a href="assets/screenshots/vault-cleanup-en.png"><img src="assets/screenshots/vault-cleanup-en.png" alt="All assets showing unreferenced images grouped by folder and file size" width="207" height="320"></a>
+</p>
+<p align="center">
+  <strong>Current note</strong> · Select images to upload or download &nbsp; &nbsp; <strong>All assets</strong> · Review local files by folder
+</p>
 
-**English** · [简体中文](README.zh-CN.md)
+**Keep your originals.** The upload screenshot shows **Also delete local files** selected. This option is off by default. Leave it unchecked to keep your local copies.
 
-Upload pictures from your notes to Aliyun OSS or S3-compatible storage, and clean up unused images across your Obsidian vault.
+## Quick start
 
-[Open the Obsidian plugin listing](https://community.obsidian.md/plugins/notepic-oss)
+1. In Obsidian desktop 1.8.7 or later, open **Settings → Community plugins → Browse**.
+2. Search for [NotePic](https://community.obsidian.md/plugins/notepic-oss), click **Install**, then **Enable**.
+3. Open a note and click the **n** icon in the left ribbon. You can also search for **NotePic** in the command palette.
 
-## What you can do
+Start with a note that already contains an image. You can adjust its layout, save a copy, or check which notes use it without configuring cloud storage.
 
-| I want to… | Open |
+| Task | Where to start |
 | --- | --- |
-| Upload a note’s pictures and update its image links | [Current note → Upload](#upload-images-to-oss) |
-| Find and remove unused local images across my vault | [All assets → Unreferenced](#clean-up-unused-images) |
+| [Resize or align an image](#resize-and-align-images) | Live Preview → image toolbar |
+| [Save a linked image](#download-images) | Current note → Download |
+| [Publish selected images](#upload-images) | Current note → Upload |
+| [Find unused attachments](#clean-up-unused-images) | All assets → Unreferenced |
 
-## Install and open NotePic
+<details>
+<summary>Install manually from a GitHub release</summary>
 
-1. In Obsidian desktop, open **Settings → Community plugins → Browse**.
-2. Find [NotePic in the community directory](https://community.obsidian.md/plugins/notepic-oss), then select **Install** and **Enable**.
-3. Click the NotePic **n** icon in the left ribbon to open the image manager.
+Download `main.js`, `manifest.json`, and `styles.css` from the [same release](https://github.com/Luhui-Dev/NotePic-Obsidian/releases/latest). Put all three files in `.obsidian/plugins/notepic-oss/` inside your vault. Reload Obsidian and enable **NotePic** under **Community plugins**.
 
-## Upload images to OSS
+</details>
 
-Use this when you want your note’s images to load after you share the note or publish it to a blog. Create a bucket with your storage provider first.
+## Resize and align images
 
-1. Open **Settings → NotePic**. Under **Object storage**, select **S3-compatible storage** or **Alibaba Cloud OSS (native API)** and enter the connection settings. Under **Connection test**, click **Run test**.
+In **Live Preview**, hover over a Markdown image or an Obsidian image embed. Use the image toolbar or right-click the image to open the NotePic controls.
 
-2. Open the note and click the NotePic icon. In **Current note**, select the images you want to upload, then click **Upload**.
+- **Resize image** adjusts the displayed width in 10% steps. Choose **Set image width** to enter an exact pixel value.
+- **Align image** places a standalone image on the left, in the center, or on the right. Put the image on a line of its own to see this option.
 
-   <a href="assets/screenshots/current-note-upload-en.png"><img src="assets/screenshots/current-note-upload-en.png" alt="Current note panel with images selected and the Upload button highlighted" width="301" height="320"></a>
+For example, setting a width of 480 pixels changes `![[map.png]]` to `![[map.png|480]]`. The original file and other uses of the image stay unchanged.
 
-3. After the upload, NotePic replaces the selected image links with the generated image URLs. Reopen the note and check that the images load. Local copies are kept unless you select **Also delete local files**.
+## Download images
+
+In **Current note**, select one or more images, click **Download**, and choose a destination folder. NotePic saves copies and keeps the links in your note intact. If a filename already exists, the copy gets a numbered suffix such as `map (1).png`.
+
+## Upload images
+
+1. [Connect a bucket](#storage) under **Settings → NotePic**. For a first upload, choose one local image you can check easily.
+2. Open the note, choose **Current note → Local only**, and select the image. Leave **Also delete local files** unchecked to keep the original. The panel remembers your choice.
+3. Click **Upload**. NotePic updates successful links **in the current note**. Failed references keep their original links.
+4. Before publishing, open a generated URL in a signed-out browser to check that readers can see the image.
+
+If other notes share an attachment, keep the local file. The upload panel checks the current note. Use **All assets → Referenced** to see where else the image appears.
+
+### Upload preferences
+
+Open **Settings → NotePic → Image uploads** to change these defaults.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| Compress images | On | Compress JPEG, WebP, and PNG before upload. |
+| Compression quality | 85 | Choose 1–100. At 100, PNG encoding is lossless. |
+| Upload concurrency | 3 | Set how many images upload in parallel. |
+| Also upload remote images | Off | Copy externally hosted images into your bucket. |
+| Upload images on paste | Off | Upload pasted screenshots and image files directly. Only the remote link is inserted. Failed uploads leave no local attachment. |
 
 ## Clean up unused images
 
-Use this to find leftover images across your vault. This workflow works without cloud storage.
+Removing an image link can leave the attachment in your vault. You can review these files without connecting a storage account.
 
-1. Open NotePic and choose **All assets → Unreferenced**.
-2. Expand a folder and open images to check what they are. Switch to **Referenced** if you want to inspect which files use an image.
-3. Select the images you want to remove. Check the selected count and size, then click **Delete** and confirm. Review files used outside the vault before deleting them, since the scan only sees references inside it.
+1. Open **All assets → Unreferenced**. Expand a folder to see the images and their sizes.
+2. Open an image to inspect it. Switch to **Referenced** to see the files that use an image.
+3. Select the files to remove, review the count and total size, then click **Delete** and confirm. NotePic follows your Obsidian file deletion setting.
 
-   <a href="assets/screenshots/vault-cleanup-en.png"><img src="assets/screenshots/vault-cleanup-en.png" alt="All assets panel with the Unreferenced filter and Delete button highlighted" width="207" height="320"></a>
+**Review before deleting.** The scan covers Markdown notes, Canvas file nodes, group backgrounds and text cards, and static paths and links in Bases. It cannot see uses outside the vault or evaluate formulas that build paths from row properties. Check those cases and any incomplete scan warnings manually.
 
-The vault scan includes Canvas file nodes, group backgrounds and text cards, plus static image paths and links in Bases. It does not evaluate formulas that compute paths from row properties. Check those images manually before deleting them.
+## Storage
 
-## Save a copy of a linked image
+New installations use **S3-compatible storage** with AWS Signature Version 4. Create a bucket first. NotePic saves a separate profile for each provider.
 
-In **Current note**, select a linked image, click **Download**, and choose where to save it. The image link in the note stays as it is.
+1. Go to **Settings → NotePic → Object storage**. Choose a **Provider**, then enter the signing region, bucket, access key ID, and secret. Add a **Session token** for temporary credentials.
+2. Optionally set a **Prefix** such as `notes`. The **Endpoint** handles signed requests. Set **Public image base URL** to your bucket’s public or CDN address if readers cannot use the API address.
+3. Under **Connection test**, click **Run test**. NotePic checks for a missing key, writes a one-byte object, reads its metadata, and attempts to delete it. This test does not verify public access.
 
-## Setup help
-
-### S3-compatible storage
-
-New installations default to S3-compatible storage. Existing Alibaba Cloud OSS configurations continue to use the native API unless you switch the storage type.
-
-Select a preset for Amazon S3, Alibaba Cloud OSS, Tencent Cloud COS, Cloudflare R2, Volcengine TOS, or Backblaze B2. Use **Custom** to enter your own Endpoint, signing Region, bucket, credentials, and addressing style. Add a session token for temporary credentials. Each provider has its own saved settings.
-
-For the **Alibaba Cloud OSS** preset, enter your bucket's region (for example, `cn-hangzhou`) and RAM access keys. NotePic derives the S3-compatible Endpoint and uses virtual-hosted addressing. Use a custom domain or CDN address for inline image previews. [Alibaba Cloud setup guide](https://help.aliyun.com/en/oss/developer-reference/use-aws-sdks-to-access-oss)
-
-The API Endpoint handles signed uploads. Set **Public image base URL** to the bucket's public or CDN address when the upload endpoint cannot serve public images. Cloudflare R2 requires this field. Test a generated URL in a signed-out browser before publishing the note.
-
-On AWS S3, grant `s3:GetObject`, `s3:PutObject`, and `s3:DeleteObject` for the relevant objects and `s3:ListBucket` on the bucket. The plugin needs a 404 when it checks for a missing object.
-
-<details>
-<summary>Alibaba Cloud OSS settings and connection troubleshooting</summary>
-
-To use OSS image hosting, open **Settings → NotePic** and fill in the following fields.
-
-| Setting | Required | Description |
+| Provider | Example region | Setup notes |
 | --- | --- | --- |
-| Access Key ID | Yes | Aliyun RAM user access key ID |
-| Access Key Secret | Yes | Aliyun RAM user access key secret |
-| Endpoint | Yes | Regional endpoint, such as `https://oss-cn-hangzhou.aliyuncs.com` |
-| Bucket | Yes | Aliyun OSS bucket name |
-| Prefix | No | Prefix for object keys, such as `markdown` |
-| Custom domain / CDN | No | Domain used to generate the final image URLs |
-| Compress images | No | Compress images before uploading |
-| Upload images on paste | No | Off by default. Paste screenshots or image files to upload directly to OSS using the compression settings. Only remote links are inserted. Failed uploads create no local attachments. |
-| Quality | No | JPEG and WebP quality from 1 to 100, with a default of 85 |
-| Also upload remote images | No | Off by default, so uploads only include images in your vault |
-| Upload concurrency | No | Number of parallel uploads, with a default of 3 |
+| Amazon S3 | `us-east-1` | The region determines the endpoint, including in China regions. |
+| Alibaba Cloud OSS | `cn-hangzhou` | Use RAM credentials and virtual-hosted addressing. Set a custom domain or CDN for inline previews. [Setup guide](https://help.aliyun.com/en/oss/developer-reference/use-aws-sdks-to-access-oss) |
+| Tencent Cloud COS | `ap-guangzhou` | Include the APPID suffix in the bucket name. |
+| Cloudflare R2 | `auto` | Enter `https://<account-id>.r2.cloudflarestorage.com` and a public image base URL. |
+| Volcengine TOS | `cn-beijing` | Leave the endpoint blank to use the regional endpoint. |
+| Backblaze B2 | `us-west-004` | The preset uses path-style addressing. |
+| Custom | Provider region | Enter the endpoint and choose virtual-hosted or path-style addressing. IP endpoints require path style. |
 
-The connection test uses PUT, HEAD, and DELETE on a one-byte object to check credentials, permissions, and bucket CORS.
+**Protect your credentials.** NotePic stores settings in plain text in `.obsidian/plugins/notepic-oss/data.json` inside your vault. Use a dedicated key scoped to the target bucket. If you track your vault in Git, exclude this file from commits.
 
-### Bucket CORS
+<details>
+<summary>Connection errors, permissions, and CORS</summary>
 
-NotePic uploads directly to OSS from Obsidian, so the bucket needs a CORS rule. In the Aliyun OSS console, open **Security → Cross-Origin Resource Sharing (CORS)** for the target bucket and add these settings.
-
-| Setting | Value |
+| Symptom | What to check |
 | --- | --- |
-| Allowed Origins | `app://obsidian.md` |
-| Allowed Methods | `PUT, GET, HEAD, DELETE` |
-| Allowed Headers | `*` |
-| Expose Headers | `ETag` |
-
-If the connection test reports a CORS error, check the allowed origins and methods first. During development or troubleshooting, you can temporarily allow `*` as the origin.
+| S3 returns `403` when checking an object | NotePic expects `404` for missing keys. On AWS, check `s3:GetObject` and `s3:PutObject` on objects and `s3:ListBucket` on the bucket. |
+| Test object remains in the bucket | Check delete access for the probe (`s3:DeleteObject` on AWS) and remove the leftover `.notepic-probe-*` object. |
+| Browser reports a CORS error | Check the bucket rule for origin `app://obsidian.md`, methods `PUT, GET, HEAD, DELETE`, allowed headers `*`, and exposed header `ETag`. |
+| Test passes but readers cannot see images | Check the public image base URL, CDN path, and read access for the generated URL. |
 
 </details>
 
 <details>
-<summary>Manual installation</summary>
+<summary>Existing configurations using the native Alibaba Cloud OSS API</summary>
 
-Download `main.js`, `manifest.json`, and `styles.css` from [GitHub Releases](https://github.com/Luhui-Dev/NotePic-Obsidian/releases). Put them in the vault’s `.obsidian/plugins/notepic-oss/` folder, then enable NotePic under **Community plugins**.
+Existing profiles keep using **Alibaba Cloud OSS (native API)** after an upgrade. For that storage type, enter **Access Key ID**, **Access Key Secret**, **Bucket**, and a regional **Endpoint** such as `https://oss-cn-hangzhou.aliyuncs.com`. **Prefix** and **Custom domain / CDN** are optional.
 
-</details>
-
-<details>
-<summary>OSS access keys and permissions</summary>
-
-- Use a dedicated RAM user instead of the main Aliyun account access keys.
-- Limit permissions to `oss:PutObject`, `oss:GetObject`, `oss:HeadObject`, and `oss:DeleteObject` for the target bucket.
-- Plugin configuration is stored in plaintext at `<your vault>/.obsidian/plugins/notepic-oss/data.json`.
-- If your vault is in a public Git repository, add `.obsidian/plugins/*/data.json` to its `.gitignore`.
+Use a dedicated RAM user with object read, metadata, upload, and probe deletion permissions for the target bucket. For new configurations, choose **S3-compatible storage → Alibaba Cloud OSS**.
 
 </details>
 
-For batch uploads from multiple articles, use [NotePic CLI](https://github.com/Luhui-Dev/NotePic-CLI).
+---
 
-[MIT License](LICENSE) · [LuhuiDev](https://luhuidev.com)
+For batch publishing from Markdown, MDX, or HTML files, see [NotePic CLI](https://github.com/Luhui-Dev/NotePic-CLI).
+
+[MIT License](LICENSE) · [Luhui Dev](https://luhuidev.com) · [Report an issue](https://github.com/Luhui-Dev/NotePic-Obsidian/issues)
