@@ -25,7 +25,7 @@ export interface ImageAsset {
 
 const NOTE_EXTS = new Set(["md", "mdx", "markdown", "html", "htm", "canvas", "base"]);
 
-function isImageFile(file: TFile): boolean {
+export function isImageFile(file: TFile): boolean {
   return IMAGE_EXTS.has("." + file.extension.toLowerCase());
 }
 
@@ -70,9 +70,47 @@ export async function scanVaultImageAssets(
   const files = app.vault.getFiles();
   const images = files.filter(isImageFile);
   const imagePaths = new Set(images.map((f) => f.path));
+  const refsByPath = await collectImageReferences(app, files, imagePaths, onSkipped);
+
+  return images
+    .map((file) => {
+      const references = refsByPath.get(file.path) ?? [];
+      const status: ImageAssetStatus = references.length > 0 ? "referenced" : "unreferenced";
+      return {
+        file,
+        path: file.path,
+        name: file.name,
+        folder: folderOf(file.path),
+        extension: file.extension.toLowerCase(),
+        size: file.stat?.size ?? 0,
+        status,
+        references,
+      };
+    })
+    .sort((a, b) => a.path.localeCompare(b.path));
+}
+
+export async function scanImageReferences(
+  app: App,
+  path: string,
+  onSkipped: (path: string) => void,
+  isCurrent: () => boolean,
+): Promise<ImageAssetReference[]> {
+  const refs = await collectImageReferences(app, app.vault.getFiles(), new Set([path]), onSkipped, isCurrent);
+  return refs.get(path) ?? [];
+}
+
+async function collectImageReferences(
+  app: App,
+  files: TFile[],
+  imagePaths: ReadonlySet<string>,
+  onSkipped?: (path: string) => void,
+  isCurrent?: () => boolean,
+): Promise<Map<string, ImageAssetReference[]>> {
   const refsByPath = new Map<string, ImageAssetReference[]>();
 
   for (const note of files.filter(isScannableNote)) {
+    if (isCurrent && !isCurrent()) break;
     const content = await app.vault.cachedRead(note);
     let items;
     try {
@@ -96,20 +134,5 @@ export async function scanVaultImageAssets(
     }
   }
 
-  return images
-    .map((file) => {
-      const references = refsByPath.get(file.path) ?? [];
-      const status: ImageAssetStatus = references.length > 0 ? "referenced" : "unreferenced";
-      return {
-        file,
-        path: file.path,
-        name: file.name,
-        folder: folderOf(file.path),
-        extension: file.extension.toLowerCase(),
-        size: file.stat?.size ?? 0,
-        status,
-        references,
-      };
-    })
-    .sort((a, b) => a.path.localeCompare(b.path));
+  return refsByPath;
 }

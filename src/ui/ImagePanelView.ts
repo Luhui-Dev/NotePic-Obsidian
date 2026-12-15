@@ -1,13 +1,13 @@
 import { NOTEPIC_ICON_ID } from "./brandIcon";
-// Persistent right-side panel that lists every image reference in the active
-// markdown note. Replaces the older modal-based ImageListModal — same data
-// flow, but lives in a workspace leaf so it can be pinned, reopened, and
-// tracked against the active file.
+// Persistent right-side panel for images in the active file and vault assets.
 
 import { ItemView, MarkdownView, Notice, TFile, WorkspaceLeaf, setIcon } from "obsidian";
 import type NotePicOssPlugin from "../main";
 import { scanNote, type PipelineResult, type ScannedItem } from "../core/pipeline";
-import { isScannableNote, isStructuredFile, scanFileImages, scanVaultImageAssets, type ImageAsset } from "../core/assetScanner";
+import {
+  isImageFile, isScannableNote, isStructuredFile, scanFileImages, scanImageReferences,
+  scanVaultImageAssets, type ImageAsset, type ImageAssetReference,
+} from "../core/assetScanner";
 import { Uploader } from "../core/uploader";
 import { buildUploaderConfig, validateConfig, type NotePicOssSettings } from "../settings";
 import { collectSizes, fmtSize } from "../util/sizes";
@@ -25,6 +25,7 @@ type AssetFilter = "all" | "unreferenced" | "referenced";
 export class ImagePanelView extends ItemView {
   private currentFile: TFile | null = null;
   private fileImages: ReturnType<typeof scanFileImages> | null = null;
+  private imageReferences: { references: ImageAssetReference[]; skipped: string[] } | "failed" | null = null;
   private items: ScannedItem[] = [];
   private sizes = new Map<ScannedItem, number>();
   // checked / busyItems are keyed by a *stable* signature (see itemKey) so
@@ -80,35 +81,37 @@ export class ImagePanelView extends ItemView {
     this.registerEvent(
       this.app.metadataCache.on("changed", (file) => {
         if (this.mode === "assets") return;
-        if (!this.currentFile || file.path !== this.currentFile.path) return;
+        if (!this.currentFile || file.path !== this.currentFile.path || isImageFile(file)) return;
         void this.rescan({ resetSelection: false });
       }),
     );
-    // Canvas and Bases saves do not always emit metadata changes.
+    // Canvas, Bases and image saves do not always emit metadata changes.
     this.registerEvent(this.app.vault.on("modify", file => {
-      if (this.mode === "note" && file instanceof TFile && file === this.currentFile && isStructuredFile(file)) {
+      if (this.mode === "note" && file instanceof TFile && file === this.currentFile &&
+        (isStructuredFile(file) || isImageFile(file))) {
         void this.refresh();
       }
     }));
     // Pick up the file that's already open when the panel mounts.
-    const active = this.app.workspace.getActiveFile();
-    await this.onActiveFileChange(active ?? null);
+    this.currentFile = this.app.workspace.getActiveFile();
+    await this.rescan({ resetSelection: true });
   }
 
   async onClose(): Promise<void> {
+    this.scanToken++;
     this.assetDeleteModal?.close();
     this.contentEl.empty();
   }
 
   /** Public: called by the plugin after an external upload completed for our file. */
   async refresh(): Promise<void> {
-    if (this.mode === "assets") await this.rescanAssets({ resetSelection: false });
+    if (this.mode === "assets") await this.rescanAssets();
     else await this.rescan({ resetSelection: false });
   }
 
   async showVaultAssets(): Promise<void> {
     this.mode = "assets";
-    await this.rescanAssets({ resetSelection: false });
+    await this.rescanAssets();
   }
 
   // ---- file tracking ------------------------------------------------------
@@ -119,10 +122,7 @@ export class ImagePanelView extends ItemView {
     this.checked.clear();
     this.busyItems.clear();
     this.lastSignature = null;
-    if (this.mode === "assets") {
-      this.render();
-      return;
-    }
+    if (this.mode === "assets") return;
     await this.rescan({ resetSelection: true });
   }
 
@@ -136,9 +136,26 @@ export class ImagePanelView extends ItemView {
 
   private async rescan(opts: { resetSelection: boolean }): Promise<void> {
     const token = ++this.scanToken;
-    this.displayUploader = this.buildDisplayUploader();
+    const file = this.currentFile;
+    if (file && isImageFile(file)) {
+      this.imageReferences = null;
+      this.render();
+      const skipped: string[] = [];
+      const isCurrent = () => token === this.scanToken;
+      try {
+        const references = await scanImageReferences(this.app, file.path, path => skipped.push(path), isCurrent);
+        if (!isCurrent()) return;
+        this.imageReferences = { references, skipped };
+      } catch {
+        if (!isCurrent()) return;
+        this.imageReferences = "failed";
+      }
+      this.render();
+      return;
+    }
 
-    if (!this.supportsCurrentFile(this.currentFile)) {
+    this.displayUploader = this.buildDisplayUploader();
+    if (!this.supportsCurrentFile(file)) {
       this.items = [];
       this.sizes = new Map();
       this.lastSignature = null;
@@ -146,7 +163,6 @@ export class ImagePanelView extends ItemView {
       return;
     }
 
-    const file = this.currentFile;
     if (isStructuredFile(file)) {
       this.items = [];
       this.lastSignature = null;
@@ -248,6 +264,10 @@ export class ImagePanelView extends ItemView {
       this.renderEmpty(contentEl, t().panel.emptyNoFile);
       return;
     }
+    if (isImageFile(this.currentFile)) {
+      this.renderCurrentImage(contentEl, this.currentFile);
+      return;
+    }
     if (!this.supportsCurrentFile(this.currentFile)) {
       this.renderEmpty(contentEl, t().panel.emptyUnsupported);
       return;
@@ -268,6 +288,38 @@ export class ImagePanelView extends ItemView {
     const listEl = contentEl.createDiv({ cls: "mdoss-list mdoss-panel-list" });
     this.renderList(listEl);
     this.renderFooter(contentEl);
+  }
+
+  private renderCurrentImage(parent: HTMLElement, file: TFile): void {
+    const T = t().panel;
+    const title = parent.createDiv({ cls: "mdoss-panel-title", text: file.name });
+    title.setAttr("title", file.path);
+
+    const body = parent.createDiv({ cls: "mdoss-panel-list" });
+    const details = body.createDiv({ cls: "mdoss-sub mdoss-asset-details" });
+    details.createSpan({ text: T.imageSize(fmtSize(file.stat.size)) });
+    const dimensions = details.createSpan({ text: T.imageDimensions("…") });
+    const image = parent.ownerDocument.createElement("img");
+    image.onload = () => dimensions.setText(T.imageDimensions(
+      image.naturalWidth && image.naturalHeight ? `${image.naturalWidth} × ${image.naturalHeight} px` : T.dimensionsUnavailable,
+    ));
+    image.onerror = () => dimensions.setText(T.imageDimensions(T.dimensionsUnavailable));
+    image.src = this.app.vault.getResourcePath(file);
+
+    const result = this.imageReferences;
+    if (result === null || result === "failed") {
+      this.renderEmpty(body, result === null ? T.scanningReferences : T.referenceScanFailed);
+      return;
+    }
+    if (result.skipped.length) {
+      body.createDiv({ cls: "mod-warning", text: T.referencesIncomplete(result.skipped.join(", ")) });
+    }
+    if (result.references.length) {
+      details.createSpan({ text: T.assets.refCount(result.references.length) });
+      this.renderAssetReferences(body, file.path, result.references, { collapsible: false });
+    } else if (!result.skipped.length) {
+      details.createSpan({ text: T.assets.noRefs });
+    }
   }
 
   // No editor offsets exist for decoded JSON/YAML. Keep these rows read-only.
@@ -292,7 +344,7 @@ export class ImagePanelView extends ItemView {
         img.src = this.app.vault.getResourcePath(local);
         img.loading = "lazy";
         setButtonTooltip(img, T.assets.open);
-        img.onclick = () => void this.openReference(local.path);
+        img.onclick = event => void this.openFile(local, event);
       } else {
         row.createDiv({ cls: "mdoss-thumb-placeholder mdoss-panel-thumb", text: resolved.status === "remote" ? "🌐" : "—" });
       }
@@ -301,7 +353,7 @@ export class ImagePanelView extends ItemView {
       name.setAttr("title", local?.path ?? ref.rawUrl);
       if (local) {
         name.addClass("mdoss-openable-text");
-        name.onclick = () => void this.openReference(local.path);
+        name.onclick = event => void this.openFile(local, event);
       }
       const sub = meta.createDiv({ cls: "mdoss-sub" });
       sub.createSpan({ text: kindLabel(item) });
@@ -345,7 +397,7 @@ export class ImagePanelView extends ItemView {
       tab.onclick = () => {
         if (this.mode === mode) return;
         this.mode = mode;
-        if (mode === "assets") void this.rescanAssets({ resetSelection: false });
+        if (mode === "assets") void this.rescanAssets();
         else void this.rescan({ resetSelection: true });
       };
     }
@@ -645,7 +697,7 @@ export class ImagePanelView extends ItemView {
 
   // ---- vault assets -------------------------------------------------------
 
-  private async rescanAssets(opts: { resetSelection: boolean }): Promise<void> {
+  private async rescanAssets(): Promise<void> {
     const token = ++this.scanToken;
     this.assetsBusy = true;
     this.render();
@@ -660,8 +712,7 @@ export class ImagePanelView extends ItemView {
           for (const folder of folderChain(asset.folder)) this.expandedFolders.add(folder);
         }
       }
-      if (opts.resetSelection) this.assetChecked.clear();
-      else this.pruneAssetSelection();
+      this.pruneAssetSelection();
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       new Notice(t().notice.assetScanFailed(msg), 8000);
@@ -787,12 +838,12 @@ export class ImagePanelView extends ItemView {
     img.loading = "lazy";
     img.addClass("mdoss-openable-thumb");
     setButtonTooltip(img, t().panel.assets.open);
-    img.onclick = () => void this.openAsset(asset);
+    img.onclick = event => void this.openFile(asset.file, event);
 
     const meta = row.createDiv({ cls: "mdoss-meta" });
     const name = meta.createDiv({ cls: "mdoss-name mdoss-openable-text", text: asset.name });
     setButtonTooltip(name, `${t().panel.assets.open}: ${asset.name}`);
-    name.onclick = () => void this.openAsset(asset);
+    name.onclick = event => void this.openFile(asset.file, event);
     const sub2 = meta.createDiv({ cls: "mdoss-sub mdoss-asset-details" });
     sub2.createSpan({ text: fmtSize(asset.size) });
     sub2.createSpan({
@@ -805,17 +856,26 @@ export class ImagePanelView extends ItemView {
       text: asset.status === "referenced" ? t().panel.assets.badgeReferenced : t().panel.assets.badgeUnreferenced,
     });
 
-    const referenceSources = uniqueReferenceSources(asset);
+    this.renderAssetReferences(row, asset.path, asset.references, { collapsible: true });
+  }
+
+  private renderAssetReferences(
+    parent: HTMLElement,
+    path: string,
+    references: ImageAssetReference[],
+    { collapsible }: { collapsible: boolean },
+  ): void {
+    const referenceSources = Array.from(new Set(references.map(reference => reference.sourcePath)));
     if (referenceSources.length === 0) return;
 
     const T = t().panel.assets;
-    const sourcesEl = row.createDiv({ cls: "mdoss-asset-references" });
+    const sourcesEl = parent.createDiv({ cls: "mdoss-asset-references" });
     sourcesEl.createDiv({ cls: "mdoss-asset-references-heading", text: T.referenceFiles(referenceSources.length) });
     const list = sourcesEl.createEl("ul", { cls: "mdoss-asset-reference-list" });
     list.setAttr("aria-label", T.referenceFiles(referenceSources.length));
     const renderSources = () => {
       list.empty();
-      const expanded = this.expandedAssetReferences.has(asset.path);
+      const expanded = !collapsible || this.expandedAssetReferences.has(path);
       const visibleSources = expanded ? referenceSources : referenceSources.slice(0, 1);
       for (const sourcePath of visibleSources) {
         const item = list.createEl("li");
@@ -833,25 +893,25 @@ export class ImagePanelView extends ItemView {
         if (separator >= 0) {
           label.createSpan({ cls: "mdoss-asset-reference-folder", text: sourcePath.slice(0, separator) });
         }
-        source.onclick = () => void this.openReference(sourcePath);
+        source.onclick = event => void this.openReference(sourcePath, event);
       }
     };
     renderSources();
 
-    if (referenceSources.length > 1) {
+    if (collapsible && referenceSources.length > 1) {
       const toggle = sourcesEl.createEl("button", {
         cls: "mdoss-asset-reference-toggle",
         attr: { type: "button" },
       });
       const updateToggle = () => {
-        const expanded = this.expandedAssetReferences.has(asset.path);
+        const expanded = this.expandedAssetReferences.has(path);
         toggle.setText(expanded ? T.hideReferences : T.showMoreReferences(referenceSources.length - 1));
         toggle.setAttr("aria-expanded", String(expanded));
       };
       updateToggle();
       toggle.onclick = () => {
-        if (this.expandedAssetReferences.has(asset.path)) this.expandedAssetReferences.delete(asset.path);
-        else this.expandedAssetReferences.add(asset.path);
+        if (this.expandedAssetReferences.has(path)) this.expandedAssetReferences.delete(path);
+        else this.expandedAssetReferences.add(path);
         renderSources();
         updateToggle();
       };
@@ -953,16 +1013,16 @@ export class ImagePanelView extends ItemView {
     new Notice(t().panel.assets.deleteDone(deleted, failed.length), 8000);
     if (failed.length > 0) console.warn("NotePic asset deletion failures", failed);
     this.assetChecked.clear();
-    await this.rescanAssets({ resetSelection: true });
+    await this.refresh();
   }
 
-  private async openAsset(asset: ImageAsset): Promise<void> {
-    await this.app.workspace.getLeaf(false).openFile(asset.file);
+  private async openFile(file: TFile, event: MouseEvent): Promise<void> {
+    await this.app.workspace.getLeaf(event.ctrlKey || event.metaKey ? "tab" : false).openFile(file);
   }
 
-  private async openReference(sourcePath: string): Promise<void> {
+  private async openReference(sourcePath: string, event: MouseEvent): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(sourcePath);
-    if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
+    if (file instanceof TFile) await this.openFile(file, event);
   }
 }
 
@@ -1061,11 +1121,6 @@ interface AssetTreeNode {
   path: string;
   folders: Map<string, AssetTreeNode>;
   assets: ImageAsset[];
-}
-
-/** A note may embed an image more than once; show each source file only once. */
-function uniqueReferenceSources(asset: ImageAsset): string[] {
-  return Array.from(new Set(asset.references.map((reference) => reference.sourcePath)));
 }
 
 function makeNode(name: string, path: string): AssetTreeNode {
