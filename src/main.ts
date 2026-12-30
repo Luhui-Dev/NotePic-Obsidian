@@ -209,11 +209,10 @@ export default class NotePicOssPlugin extends Plugin {
     const uploader = this.requireConfigured();
     if (!uploader) return null;
 
-    const openView = this.findOpenMarkdownView(file);
-
     const progress = new ProgressNotice(t().progress.title);
     const ac = new AbortController();
     let result: PipelineResult;
+    let drift = 0;
     try {
       result = await uploadSelected(
         this.app,
@@ -229,6 +228,25 @@ export default class NotePicOssPlugin extends Plugin {
         },
         (done, total, current) => progress.update(done, total, current),
       );
+
+      // A leaf may have switched files, or the source may have reopened in another leaf.
+      const assertSource = () => {
+        if (this.app.vault.getAbstractFileByPath(file.path) !== file) {
+          throw new Error(t().notice.uploadSourceGone);
+        }
+      };
+      assertSource();
+      const openView = this.findOpenMarkdownView(file);
+      if (openView) {
+        drift = this.applyToEditor(openView, result);
+      } else {
+        await this.app.vault.process(file, (current: string) => {
+          assertSource();
+          const applied = applyResults(current, result.results);
+          drift = applied.driftedCount;
+          return applied.content;
+        });
+      }
     } catch (e) {
       progress.hide();
       const msg = e instanceof Error ? e.message : String(e);
@@ -236,18 +254,9 @@ export default class NotePicOssPlugin extends Plugin {
       return null;
     }
 
-    let drift = 0;
-    if (openView) {
-      drift = this.applyToEditor(openView, result);
-    } else {
-      await this.app.vault.process(file, (current: string) => {
-        const applied = applyResults(current, result.results);
-        drift = applied.driftedCount;
-        return applied.content;
-      });
-    }
     this.reportSummary(progress, result, drift);
-    return result;
+    // A successful upload alone must never authorize deleting a local file.
+    return drift === 0 ? result : null;
   }
 
   // -- commands --------------------------------------------------------------
@@ -270,7 +279,7 @@ export default class NotePicOssPlugin extends Plugin {
     const leaves = this.app.workspace.getLeavesOfType("markdown");
     for (const leaf of leaves) {
       const v = leaf.view;
-      if (v instanceof MarkdownView && v.file?.path === file.path) return v;
+      if (v instanceof MarkdownView && v.file === file) return v;
     }
     return null;
   }

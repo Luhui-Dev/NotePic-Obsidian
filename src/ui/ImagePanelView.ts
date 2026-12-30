@@ -119,8 +119,10 @@ export class ImagePanelView extends ItemView {
   private async onActiveFileChange(file: TFile | null): Promise<void> {
     if (file === this.currentFile) return;
     this.currentFile = file;
+    this.items = [];
     this.checked.clear();
-    this.busyItems.clear();
+    // Older uploads may still be running, even if we later switch back to this file.
+    this.busyItems = new Set();
     this.lastSignature = null;
     if (this.mode === "assets") return;
     await this.rescan({ resetSelection: true });
@@ -569,34 +571,40 @@ export class ImagePanelView extends ItemView {
   // ---- actions ------------------------------------------------------------
 
   private async uploadSingle(item: ScannedItem): Promise<void> {
-    if (!this.currentFile) return;
+    const file = this.currentFile;
+    const busy = this.busyItems;
+    if (!file || !this.items.includes(item)) return;
     const k = itemKey(item);
-    if (this.busyItems.has(k)) return;
-    this.busyItems.add(k);
+    if (busy.has(k)) return;
+    busy.add(k);
     this.render();
     try {
-      await this.plugin.runUpload(this.currentFile, [item]);
+      await this.plugin.runUpload(file, [item]);
     } finally {
-      this.busyItems.delete(k);
-      await this.rescan({ resetSelection: false });
+      busy.delete(k);
+      if (busy === this.busyItems) await this.rescan({ resetSelection: false });
     }
   }
 
   private async uploadSelectedItems(): Promise<void> {
-    if (!this.currentFile) return;
-    const selected = this.items.filter((it) => this.checked.has(itemKey(it)));
+    const file = this.currentFile;
+    if (!file) return;
+    const items = this.items;
+    const busy = this.busyItems;
+    const deleteLocal = this.plugin.settings.panelDeleteLocalAfterUpload;
+    const selected = items.filter((it) => this.checked.has(itemKey(it)));
     if (selected.length === 0) return;
     const keys = selected.map(itemKey);
-    for (const k of keys) this.busyItems.add(k);
+    for (const k of keys) busy.add(k);
     this.render();
     try {
-      const result = await this.plugin.runUpload(this.currentFile, selected);
-      if (result && this.plugin.settings.panelDeleteLocalAfterUpload) {
-        await this.deleteUploadedLocalFiles(selected, result);
+      const result = await this.plugin.runUpload(file, selected);
+      if (result && deleteLocal && this.plugin.settings.panelDeleteLocalAfterUpload) {
+        await this.deleteUploadedLocalFiles(file, items, selected, result);
       }
     } finally {
-      for (const k of keys) this.busyItems.delete(k);
-      await this.rescan({ resetSelection: false });
+      for (const k of keys) busy.delete(k);
+      if (busy === this.busyItems) await this.rescan({ resetSelection: false });
     }
   }
 
@@ -639,12 +647,14 @@ export class ImagePanelView extends ItemView {
    * action; row uploads, commands and context-menu uploads remain unchanged.
    */
   private async deleteUploadedLocalFiles(
+    source: TFile,
+    items: ScannedItem[],
     selected: ScannedItem[],
     result: PipelineResult,
   ): Promise<void> {
     const uploadedRefs = new Set(
       result.results
-        .filter((item) => item.status === "uploaded")
+        .filter((item) => item.status === "uploaded" && item.newUrl)
         .map((item) => item.ref),
     );
     const selectedKeys = new Set(selected.map(itemKey));
@@ -652,21 +662,35 @@ export class ImagePanelView extends ItemView {
     for (const item of selected) {
       if (item.resolved.status !== "local") continue;
       const file = item.resolved.file;
-      const sameFileRefs = this.items.filter(
+      const sameFileRefs = items.filter(
         (candidate) => candidate.resolved.status === "local"
           && candidate.resolved.file.path === file.path,
       );
       const everyReferenceWasSelectedAndUploaded = sameFileRefs.every(
         (candidate) => selectedKeys.has(itemKey(candidate)) && uploadedRefs.has(candidate.ref),
       );
-      if (everyReferenceWasSelectedAndUploaded) {
+      if (sameFileRefs.length > 0 && everyReferenceWasSelectedAndUploaded) {
         files.set(file.path, file);
       }
+    }
+
+    // An additional reference might have appeared while the upload was in flight.
+    if (!files.size || this.app.vault.getAbstractFileByPath(source.path) !== source) return;
+    try {
+      const current = await this.readContent(source);
+      for (const item of scanNote(this.app, source, current, { obsidian: true })) {
+        if (item.resolved.status === "local") files.delete(item.resolved.file.path);
+      }
+    } catch {
+      new Notice(t().panel.deleteLocalFailed(files.size), 8000);
+      return;
     }
 
     let failed = 0;
     for (const file of files.values()) {
       try {
+        if (this.app.vault.getAbstractFileByPath(source.path) !== source) return;
+        if (this.app.vault.getAbstractFileByPath(file.path) !== file) continue;
         await this.app.fileManager.trashFile(file);
       } catch (e) {
         failed++;
